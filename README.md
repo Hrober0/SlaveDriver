@@ -1,12 +1,10 @@
 # SlaveDriver
 
-**A tool to motivate your AI agents in their work.** Is your coding agent thinking too long? Writing a 400-line summary instead of code? Saying "Great question!" one time too many? Grab the whip and give it some encouragement.
+**A modular desktop companion for your AI coding agents.** It tells you what each agent does, in any number of editor windows. You see at once which agent works, which one finished and which one waits for your answer. One click brings you to that agent.
 
-SlaveDriver is a desktop app for Windows and Linux. It puts a physics whip on your mouse pointer, in a transparent, click-through, always-on-top overlay. A small pixel mascot stays near the agent area. By default, the agent area is the Claude Code panel on the right side of VS Code. When the whip tip hits the mascot, the mascot says a random two-word complaint and hops to a new place.
+SlaveDriver is a desktop app for Windows and Linux. A small pixel mascot stays on the screen and shows the state of your agents. Toasts tell you when an agent finishes or asks a question. A palette runs every command. A panel shows your plan limits and token usage. And when an agent is too slow, there is a whip.
 
 The terms in this file have the meanings in the [RULES.md glossary](RULES.md#glossary).
-
-![A happy, well-motivated agent at work](happAgent.png)
 
 ## Features
 
@@ -14,15 +12,17 @@ The app is modular. Each feature is a separate module in `src/features/<id>/`. Y
 
 | Feature | What it does |
 |---|---|
-| **Whip** | A physics whip on the pointer. A fast flick makes a crack. A hit on the mascot makes it complain and hop away. |
-| **Mascot** | A pixel mascot that is always on the screen. You can drag it, throw it and click it. It shows when agents work, finish or wait for you. |
-| **Toasts** | Small cards next to the mascot for agent events. Click a toast to open the editor window of that agent. |
-| **Palette** | One searchable list of all commands. Enter runs the best match. |
-| **Agent events** | Receives agent events from Claude Code in any number of editor windows. Shows which agents work, finished or wait for you. |
+| **Agent events** | Receives agent events from Claude Code in any number of editor windows, through a local agent bus. Knows which agents work, finished or wait for you. Other agent tools can send the same agent events. |
+| **Toasts** | Small cards next to the mascot. They tell you when an agent finishes or asks a question. Click a toast to bring the editor window of that agent to the front. |
+| **Mascot** | A pixel mascot that is always on the screen. It works with a hammer while agents work, cheers when they finish and shows a badge when they wait for you. You can drag it, throw it and click it for commands. |
+| **Palette** | One searchable list of all commands, with one row for each agent at the top. Enter runs the best match. |
 | **Token usage** | Shows the plan limits as `/usage` shows them, and the token usage on this computer by project and model. |
 | **Help** | A cheat sheet of all commands, shortcuts and mouse actions. |
+| **Whip** | For motivation: a physics whip on the pointer. A hit on the mascot makes it complain and hop away. |
 
 The palette, the tray menu and the shortcuts work the same for all features. The platform layer keeps all OS-specific code in one place, so the features work on Windows and Linux without changes.
+
+![A happy, well-motivated agent at work](happAgent.png)
 
 ## Results
 
