@@ -1,0 +1,63 @@
+import type { BrowserWindow, Rectangle } from 'electron';
+import type { PlatformInfo } from './info';
+import type { WindowPlacer } from './types';
+
+const alive = (w: BrowserWindow) => !w.isDestroyed();
+
+/** Windows and macOS: windows go where they are told. */
+class DirectPlacer implements WindowPlacer {
+  readonly name: string = 'direct';
+  readonly startupDelayMs: number = 0;
+  readonly focuslessClicks: boolean = true;
+
+  pinOnShow(win: BrowserWindow, bounds: () => Rectangle, onPinned?: () => void): void {
+    win.on('show', () => {
+      if (!alive(win)) return;
+      win.setBounds(bounds());
+      onPinned?.();
+    });
+  }
+
+  move(win: BrowserWindow, bounds: Rectangle): void {
+    if (alive(win)) win.setBounds(bounds);
+  }
+}
+
+/**
+ * Linux (X11 and XWayland). KWin places XWayland windows itself when they are first mapped and
+ * ignores the requested position, so re-pin a few times after showing. Moves are coalesced to one
+ * per ~30 ms: every setBounds is a round trip to the window manager.
+ */
+class LinuxPlacer extends DirectPlacer {
+  readonly name: string = 'linux (re-pin on show, coalesced moves)';
+  readonly startupDelayMs: number = 300;
+  readonly focuslessClicks: boolean = false;
+  private pending = new Map<BrowserWindow, Rectangle>();
+  private timer: NodeJS.Timeout | null = null;
+
+  pinOnShow(win: BrowserWindow, bounds: () => Rectangle, onPinned?: () => void): void {
+    const pin = () => {
+      if (!alive(win)) return;
+      win.setBounds(bounds());
+      onPinned?.();
+    };
+    win.on('show', () => {
+      pin();
+      setTimeout(pin, 50);
+      setTimeout(pin, 250);
+    });
+  }
+
+  move(win: BrowserWindow, bounds: Rectangle): void {
+    this.pending.set(win, bounds);
+    if (this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      for (const [w, b] of this.pending) if (alive(w)) w.setBounds(b);
+      this.pending.clear();
+    }, 30);
+  }
+}
+
+export const createWindowPlacer = (info: PlatformInfo): WindowPlacer =>
+  info.os === 'linux' ? new LinuxPlacer() : new DirectPlacer();

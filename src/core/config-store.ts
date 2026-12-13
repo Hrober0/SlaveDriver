@@ -1,0 +1,134 @@
+import fs from 'fs';
+import path from 'path';
+import type { Rect } from '../shared/geometry';
+import type { Config } from '../shared/types';
+
+const CONFIG_VERSION = 4;
+
+export const DEFAULT_CONFIG: Config = {
+  version: CONFIG_VERSION,
+  // Every shortcut lives here, keyed by command id. Set one to "" to unbind it; add any command id
+  // (see the palette) to bind it.
+  shortcuts: {
+    'palette.open': 'CommandOrControl+Alt+Space',
+    'whip.toggle': 'CommandOrControl+Alt+W',
+    'area.select': 'CommandOrControl+Alt+T',
+    'help.show': '',
+  },
+  target: null,
+  whipTheMascot: true,
+  speak: true,
+  sound: true,
+  hitSpeed: 1800,     // px/s the tip must move to count as a hit
+  crackSpeed: 2800,   // px/s for the crack effect + sound
+  hitCooldownMs: 700,
+  whip: {
+    segments: 34,
+    segmentLength: 10,
+    handleSegments: 4,
+    gravity: 1100,    // px/s^2
+    damping: 0.994,   // linear velocity kept per physics step (240 Hz)
+    drag: 0.0025,     // quadratic air drag: fast-moving parts slow down more
+    stiffness: 0.35,  // bending stiffness at the handle, tapering to floppy at the tip
+    iterations: 20,
+  },
+};
+
+type Raw = Record<string, unknown>;
+
+/** Step N upgrades a version-N config to N+1. */
+const MIGRATIONS: Record<number, (c: Raw) => void> = {
+  // v1 -> v2: whip tuning changed; drop the old values. Keys moved to the launch flag / words.json.
+  1: (c) => {
+    for (const k of ['hitSpeed', 'crackSpeed', 'hitCooldownMs', 'whip', 'showTarget', 'wordsA', 'wordsB']) delete c[k];
+  },
+  // v2 -> v3: shortcuts are keyed by command id; `mascot` is now the mascot feature's section.
+  2: (c) => {
+    if (typeof c.mascot === 'boolean') c.whipTheMascot = c.mascot;
+    delete c.mascot;
+    const old = (c.shortcuts || {}) as Raw;
+    const next: Raw = {};
+    if ('toggle' in old) next['whip.toggle'] = old.toggle;
+    if ('setTarget' in old) next['area.select'] = old.setTarget;
+    c.shortcuts = next;
+  },
+  // v3 -> v4: feature on/off moved to features.json (ConfigStore.legacyFeatures hands it over).
+  3: (c) => {
+    delete c.features;
+  },
+};
+
+const isPlainObject = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Loads, migrates and persists config.json. Features add their own section defaults with
+ * `defineSection` before `load`; a section is merged one level deep with its defaults.
+ */
+export class ConfigStore {
+  private current: Config = structuredClone(DEFAULT_CONFIG);
+  private sections: Raw = {};
+
+  /** config.json `features` from before v4, for features.json to start from. */
+  legacyFeatures: Record<string, boolean> | null = null;
+
+  constructor(readonly filePath: string) {}
+
+  get config(): Config {
+    return this.current;
+  }
+
+  defineSection(name: string, defaults: Raw): void {
+    this.sections[name] = defaults;
+  }
+
+  /** A feature's own section, typed by the caller. */
+  section<T>(name: string): T {
+    return this.current[name] as T;
+  }
+
+  load(): Config {
+    let user: Raw = {};
+    let exists = true;
+    try {
+      user = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
+    } catch (e) {
+      exists = false;
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        console.error('Bad config.json, using defaults:', (e as Error).message);
+        // Keep the broken file around rather than overwriting the user's edit.
+        try { fs.copyFileSync(this.filePath, `${this.filePath}.broken`); } catch { /* ignore */ }
+      }
+    }
+    let version = Number(user.version) || 1;
+    if (version < 4 && isPlainObject(user.features)) this.legacyFeatures = user.features as Record<string, boolean>;
+    const outdated = version < CONFIG_VERSION;
+    for (; version < CONFIG_VERSION; version++) MIGRATIONS[version]?.(user);
+    user.version = CONFIG_VERSION;
+
+    const defaults: Raw = { ...structuredClone(DEFAULT_CONFIG), ...structuredClone(this.sections) };
+    const merged: Raw = { ...defaults, ...user };
+    for (const [k, d] of Object.entries(defaults)) {
+      if (isPlainObject(d)) merged[k] = { ...d, ...(isPlainObject(user[k]) ? user[k] : {}) };
+    }
+    this.current = merged as Config;
+    // Write back so new sections/keys show up in the file for the user to edit.
+    if (outdated || !exists || this.missingKeys(user, defaults)) this.save();
+    return this.current;
+  }
+
+  save(): void {
+    fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+    fs.writeFileSync(this.filePath, JSON.stringify(this.current, null, 2));
+  }
+
+  setTarget(target: Rect | null): void {
+    this.current.target = target;
+    this.save();
+  }
+
+  private missingKeys(user: Raw, defaults: Raw): boolean {
+    return Object.keys(defaults).some((k) => !(k in user)
+      || (isPlainObject(defaults[k]) && isPlainObject(user[k])
+        && Object.keys(defaults[k] as Raw).some((kk) => !(kk in (user[k] as Raw)))));
+  }
+}
