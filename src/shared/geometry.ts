@@ -8,11 +8,11 @@ export interface Rect extends Point {
   height: number;
 }
 
-/** Half-open containment: the right and bottom edges belong to the next display. */
+/** Half-open containment. The right edge and the bottom edge belong to the next display. */
 export const containsPoint = (r: Rect, p: Point): boolean =>
   p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
 
-/** Closed containment, for hit tests where touching the edge counts. */
+/** Closed containment. Use it for hit tests where a touch on the edge counts. */
 export const inRect = (p: Point, r: Rect): boolean =>
   p.x >= r.x && p.y >= r.y && p.x <= r.x + r.width && p.y <= r.y + r.height;
 

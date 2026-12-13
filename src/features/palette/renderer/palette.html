@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <link rel="stylesheet" href="palette.css">
+  <style>
+    /* Mantine paints the body. The window must stay transparent around the panel. */
+    html, body { margin: 0; background: transparent !important; overflow: hidden; }
+    /* The Mantine ScrollArea puts its content in a table that grows to the widest line. Thus long
+       text pushed shortcuts and switches out of view, and the text did not end with "…". Panels
+       scroll only vertically, so the content gets exactly the width of the panel. */
+    .mantine-ScrollArea-viewport > div { display: block !important; min-width: 0 !important; width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="palette.js"></script>
+</body>
+</html>

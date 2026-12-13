@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <link rel="stylesheet" href="usage.css">
+  <style>
+    /* Mantine paints the body. The window must stay transparent around the panel. */
+    html, body { margin: 0; background: transparent !important; overflow: hidden; }
+    /* The Mantine ScrollArea lays out its content as a table. The table grows to the widest line.
+       So long text pushed shortcuts and switches out of view, and was not cut with "…". Panels
+       scroll only vertically. So make the content exactly as wide as the panel. */
+    .mantine-ScrollArea-viewport > div { display: block !important; min-width: 0 !important; width: 100%; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script src="usage.js"></script>
+</body>
+</html>

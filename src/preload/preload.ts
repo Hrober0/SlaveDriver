@@ -1,20 +1,33 @@
-// Sandboxed preload: bundled into a single file, so it may import shared code.
+// Sandboxed preload. It is bundled into one file, so it can import shared code.
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, type WhipApi } from '../shared/ipc';
+import { IPC, SD_PREFIX, type SdBridge, type OverlayApi } from '../shared/ipc';
 
 const listen = <T>(channel: string) => (cb: (v: T) => void) => {
   ipcRenderer.on(channel, (_e, v: T) => cb(v));
 };
 
-const api: WhipApi = {
+const overlayApi: OverlayApi = {
   onState: listen(IPC.state),
   onCursor: listen(IPC.cursor),
   onMascot: listen(IPC.mascot),
   onDrag: listen(IPC.drag),
-  setTarget: (rect) => ipcRenderer.send(IPC.setTarget, rect),
-  cancelTarget: () => ipcRenderer.send(IPC.cancelTarget),
+  setAgentArea: (rect) => ipcRenderer.send(IPC.setAgentArea, rect),
+  cancelAgentAreaSelect: () => ipcRenderer.send(IPC.cancelAgentAreaSelect),
   dragUpdate: (rect) => ipcRenderer.send(IPC.dragUpdate, rect),
   mascotHit: () => ipcRenderer.send(IPC.mascotHit),
 };
 
-contextBridge.exposeInMainWorld('whipApi', api);
+const checked = (channel: string): string => {
+  if (!channel.startsWith(SD_PREFIX)) throw new Error(`Channel must start with ${SD_PREFIX}: ${channel}`);
+  return channel;
+};
+
+const sd: SdBridge = {
+  send: (channel, payload) => ipcRenderer.send(checked(channel), payload),
+  on: (channel, cb) => {
+    ipcRenderer.on(checked(channel), (_e, v) => cb(v));
+  },
+};
+
+contextBridge.exposeInMainWorld('overlayApi', overlayApi);
+contextBridge.exposeInMainWorld('sd', sd);
