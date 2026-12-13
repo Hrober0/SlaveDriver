@@ -6,6 +6,8 @@ SlaveDriver is a desktop app for Windows and Linux. A small pixel mascot stays o
 
 The terms in this file have the meanings in the [RULES.md glossary](RULES.md#glossary).
 
+<p align="center"><img src="docs/images/agent-events.png" width="560" alt="The mascot with a done badge and a question badge, next to two toasts: one agent finished, one agent asks a question"></p>
+
 ## Features
 
 The app is modular. Each feature is a separate module in `src/features/<id>/`. You can switch each feature on or off in `features.json`, while the app runs. Features do not import each other, so any combination works. To add your own feature, see "Add a feature".
@@ -65,6 +67,8 @@ The app shows a tray icon. Click the tray icon (or press `Ctrl+Alt+Space`) to op
 
 ## Mascot
 
+<p align="center"><img src="docs/images/mascot-working.gif" width="240" alt="The mascot swings its hammer onto an anvil while an agent works"></p>
+
 The mascot is on the screen all the time, also when the whip is not drawn.
 
 - **Drag the mascot** to any place. It hangs from the pointer and kicks its legs. When you move fast, it sweats. When you shake it hard, it gets dizzy. When you release it during a swing, it flies and bounces off the screen edges.
@@ -86,6 +90,8 @@ Toasts are dark cards. They slide in next to the mascot and stack. The newest to
 ## Palette
 
 Each action of the app is a command. The palette lists all commands. Open it with `Ctrl+Alt+Space`, a click on the mascot or a click on the tray icon. Type to filter, press Enter to run, press Esc to close.
+
+<p align="center"><img src="docs/images/palette.png" width="520" alt="The palette: agents at the top with their status, then the commands of each feature with their shortcuts"></p>
 
 - **Sections.** **Agent windows** is at the top, with one row per agent. Then each feature has a section. **App** is last.
 - **Ended agents.** An ended agent stays in the list while its editor window is open. × or Shift+Del removes it. A new agent event from that agent adds it again.
@@ -113,6 +119,8 @@ Useful commands:
 | Edit config.json / words.json, Reload, Restart, Quit | |
 
 The tooltip of the tray icon gives a summary of the agents, for example *SlaveDriver: 2 working, 1 waiting for you*.
+
+<p align="center"><img src="docs/images/help.png" width="480" alt="The cheat sheet: every command with its shortcut, searchable"></p>
 
 ## Agent events (Claude Code in any number of editor windows)
 
