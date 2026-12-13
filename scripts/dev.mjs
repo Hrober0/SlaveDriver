@@ -14,7 +14,19 @@ const extra = process.argv.slice(2);
 let app = null;
 const launch = (...args) => spawn(electron, ['.', ...args], { env, stdio: args.length ? 'ignore' : 'inherit' });
 
-function start() {
+/**
+ * Asks an app we don't track (started with npm start, or relaunched by "Restart SlaveDriver") to
+ * quit, so our launch below starts a fresh app instead of poking the old one as a second instance.
+ */
+function quitUntracked() {
+  return new Promise((resolve) => {
+    const q = launch('--command=app.quit');
+    q.on('exit', () => setTimeout(resolve, 1200));   // the old app finishes its cleanup meanwhile
+  });
+}
+
+async function start() {
+  await quitUntracked();
   app = launch(...extra);
   app.on('exit', (code) => {
     if (app && !restarting) {

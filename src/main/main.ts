@@ -86,8 +86,11 @@ function run(): void {
   };
 
   app.on('second-instance', (_e, argv) => {
-    const id = commandArg(argv) ?? (argv.includes('--select-target') ? 'area.select' : 'whip.toggle');
-    commands.run(id);
+    const id = commandArg(argv) ?? (argv.includes('--select-target') ? 'area.select' : null);
+    if (id) commands.run(id);
+    // A bare second launch (double-clicked launcher, a dev restart racing the old instance) used to
+    // draw the whip. It only says the app is already running now; use --command=<id> for actions.
+    else bus.emit('notify', { title: 'SlaveDriver is already running', text: 'Ctrl+Alt+Space opens the commands.' });
   });
 
   app.whenReady().then(() => {
@@ -151,5 +154,7 @@ function run(): void {
   app.on('window-all-closed', () => {});
 }
 
-if (app.requestSingleInstanceLock()) run();
-else app.quit();
+if (!app.requestSingleInstanceLock()) app.quit();
+// "Quit" with nothing running (e.g. npm run dev making sure no old app is left): just exit.
+else if (commandArg(process.argv) === 'app.quit') app.exit(0);
+else run();
