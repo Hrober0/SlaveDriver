@@ -3,7 +3,7 @@ import path from 'path';
 import type { Rect } from '../shared/geometry';
 import type { Config } from '../shared/types';
 
-const CONFIG_VERSION = 5;
+const CONFIG_VERSION = 6;
 
 export const DEFAULT_CONFIG: Config = {
   version: CONFIG_VERSION,
@@ -15,7 +15,7 @@ export const DEFAULT_CONFIG: Config = {
     'area.select': 'CommandOrControl+Alt+T',
     'help.show': '',
   },
-  target: null,
+  agentArea: null,
   whipTheMascot: true,
   speak: true,
   sound: true,
@@ -60,6 +60,11 @@ const MIGRATIONS: Record<number, (c: Raw) => void> = {
   // cracks. This step lowers it, if the user did not change it.
   4: (c) => {
     if (c.crackSpeed === 2800) c.crackSpeed = 2400;
+  },
+  // v5 -> v6: The key `target` is now `agentArea` (RULES.md glossary).
+  5: (c) => {
+    if ('target' in c) c.agentArea = c.target;
+    delete c.target;
   },
 };
 
@@ -126,8 +131,8 @@ export class ConfigStore {
     fs.writeFileSync(this.filePath, JSON.stringify(this.current, null, 2));
   }
 
-  setTarget(target: Rect | null): void {
-    this.current.target = target;
+  setAgentArea(area: Rect | null): void {
+    this.current.agentArea = area;
     this.save();
   }
 

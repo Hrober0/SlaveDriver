@@ -1,6 +1,6 @@
 import { globalShortcut } from 'electron';
 import type { PlatformInfo } from './info';
-import type { HotkeyResult, Hotkeys } from './types';
+import type { ShortcutResult, GlobalShortcuts } from './types';
 
 /**
  * Shortcuts through Electron global shortcuts. On Wayland, they work only through the
@@ -8,10 +8,10 @@ import type { HotkeyResult, Hotkeys } from './types';
  * other desktops do not support it yet. On those desktops, the app reports shortcuts as unsupported,
  * and the user binds `electron . --command=<id>` in the desktop settings instead.
  */
-class ElectronHotkeys implements Hotkeys {
+class ElectronShortcuts implements GlobalShortcuts {
   constructor(readonly supported: boolean, readonly name: string) {}
 
-  register(accelerator: string, fn: () => void): HotkeyResult {
+  register(accelerator: string, fn: () => void): ShortcutResult {
     if (!this.supported) return 'unsupported';
     try {
       return globalShortcut.register(accelerator, fn) ? 'ok' : 'taken';
@@ -25,11 +25,11 @@ class ElectronHotkeys implements Hotkeys {
   }
 }
 
-export function createHotkeys(info: PlatformInfo): Hotkeys {
-  if (info.display !== 'wayland') return new ElectronHotkeys(true, 'electron');
+export function createShortcuts(info: PlatformInfo): GlobalShortcuts {
+  if (info.display !== 'wayland') return new ElectronShortcuts(true, 'electron');
   // Electron runs through XWayland by default. X11 key grabs then see keys only while a window of
   // the app has focus. The portal (KDE) delivers the keys globally.
   return info.desktop === 'kde'
-    ? new ElectronHotkeys(true, 'electron (Wayland portal)')
-    : new ElectronHotkeys(true, 'electron (Wayland: may need --command fallback)');
+    ? new ElectronShortcuts(true, 'electron (Wayland portal)')
+    : new ElectronShortcuts(true, 'electron (Wayland: may need --command fallback)');
 }

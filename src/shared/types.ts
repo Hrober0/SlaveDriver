@@ -1,6 +1,6 @@
 import type { Point, Rect } from './geometry';
 
-export type Mode = 'off' | 'whip' | 'target';
+export type Mode = 'off' | 'whip' | 'agentArea';
 
 export interface WhipConfig {
   segments: number;
@@ -23,7 +23,7 @@ export interface Config {
   version: number;
   shortcuts: Shortcuts;
   /** The agent area: absolute screen rect in DIP. Null means the default (right 30% of the primary display). */
-  target: Rect | null;
+  agentArea: Rect | null;
   /** true: a hit must touch the mascot. false: a hit anywhere in the agent area counts. */
   whipTheMascot: boolean;
   speak: boolean;
@@ -55,8 +55,8 @@ export interface SharedMascot {
 /** The state that main sends to every overlay. Coordinates are global. `origin` is the rect of the window. */
 export interface RendererState {
   mode: Mode;
-  target: Rect;
-  showTarget: boolean;
+  agentArea: Rect;
+  showAgentArea: boolean;
   words: Words;
   config: Config;
   mascot: SharedMascot | null;

@@ -3,9 +3,9 @@ import type { Rect } from '../../shared/geometry';
 import { IPC } from '../../shared/ipc';
 import type { CursorLocator, WindowPlacer } from '../../platform/types';
 import type { BaseState } from './index';
-import { alive, createLayerWindow } from '../../core/layer-window';
+import { alive, createDisplayWindow } from '../../core/display-window';
 
-export interface TargetSelectorEvents {
+export interface AgentAreaSelectorEvents {
   /** Sends the current state. Called when a window finishes loading or is pinned again. */
   requestState: () => void;
   /** The user closed a selector window (for example, with Alt+F4). */
@@ -20,13 +20,13 @@ export interface TargetSelectorEvents {
  * Thus the agent area selection uses its own normal windows, one per display. These windows take
  * input from the start.
  */
-export class TargetSelector {
+export class AgentAreaSelector {
   private windows: BrowserWindow[] = [];
 
   constructor(
     private readonly locateCursor: CursorLocator,
     private readonly placer: WindowPlacer,
-    private readonly events: TargetSelectorEvents,
+    private readonly events: AgentAreaSelectorEvents,
   ) {}
 
   get isOpen(): boolean {
@@ -37,7 +37,7 @@ export class TargetSelector {
     this.close();
     const focusId = screen.getDisplayNearestPoint(this.locateCursor()).id;
     for (const d of screen.getAllDisplays()) {
-      const w = createLayerWindow(d, { clickThrough: false, onPinned: this.events.requestState, placer: this.placer });
+      const w = createDisplayWindow(d, { clickThrough: false, onPinned: this.events.requestState, placer: this.placer });
       this.windows.push(w);
       w.webContents.on('did-finish-load', () => {
         if (!alive(w)) return;

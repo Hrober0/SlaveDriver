@@ -5,10 +5,10 @@ import type { Mode, RendererState } from '../../shared/types';
 import type { Feature, FeatureContext } from '../../core/feature';
 import { onIpc } from '../../core/ipc';
 import { OverlayManager } from './overlay-manager';
-import { TargetSelector } from './target-selector';
+import { AgentAreaSelector } from './agent-area-selector';
 
 // The agent area picker ignores drags smaller than this. Such drags are usually accidental clicks.
-const MIN_TARGET_PX = 20;
+const MIN_AREA_PX = 20;
 
 /** Renderer state without the per-window fields (`origin`, `active`). */
 export type BaseState = Omit<RendererState, 'origin' | 'active'>;
@@ -16,12 +16,12 @@ export type BaseState = Omit<RendererState, 'origin' | 'active'>;
 /**
  * The whip feature. The overlays draw a physics whip on the cursor. The feature also contains the
  * agent area picker: the user drags a box around the agent area. The picker uses the overlay page.
- * Modes: 'off' | 'whip' | 'target' ('target' is the agent area picker).
+ * Modes: 'off' | 'whip' | 'agentArea' ('agentArea' is the agent area picker).
  */
 export const whipFeature: Feature = {
   id: 'whip',
   title: 'Whip',
-  description: 'Physics whip on the cursor; crack the mascot to motivate your agent.',
+  description: 'Physics whip on the cursor; hit the mascot to motivate your agent.',
   enabledByDefault: true,
   activate(ctx) {
     new WhipController(ctx);
@@ -30,15 +30,15 @@ export const whipFeature: Feature = {
 
 class WhipController {
   private mode: Mode = 'off';
-  private modeBeforeTarget: Mode = 'off';
-  private showTarget = process.argv.includes('--show-target');
+  private modeBeforeAgentArea: Mode = 'off';
+  private showAgentArea = process.argv.includes('--show-agent-area');
   private readonly overlays: OverlayManager;
-  private readonly selector: TargetSelector;
+  private readonly selector: AgentAreaSelector;
 
   constructor(private readonly ctx: FeatureContext) {
     const requestState = () => this.sendState();
     this.overlays = new OverlayManager(ctx.locateCursor, ctx.platform.windows, requestState);
-    this.selector = new TargetSelector(ctx.locateCursor, ctx.platform.windows, { requestState, cancelled: () => this.cancelTarget() });
+    this.selector = new AgentAreaSelector(ctx.locateCursor, ctx.platform.windows, { requestState, cancelled: () => this.cancelAgentAreaSelect() });
     this.overlays.create();
     const s = ctx.subscriptions;
     s.add(() => { this.selector.close(); this.overlays.destroy(); });
@@ -69,9 +69,9 @@ class WhipController {
       {
         id: 'area.select',
         title: 'Set agent area…',
-        detail: 'Drag a box around the agent panel (Esc cancels)',
-        keywords: ['target'],
-        run: () => this.selectTarget(),
+        detail: 'Drag a box around the agent UI (Esc cancels)',
+        keywords: ['area'],
+        run: () => this.selectAgentArea(),
       },
       {
         id: 'area.reset',
@@ -82,9 +82,9 @@ class WhipController {
       {
         id: 'area.toggleOutline',
         title: 'Show agent area outline',
-        checked: () => this.showTarget,
+        checked: () => this.showAgentArea,
         run: () => {
-          this.showTarget = !this.showTarget;
+          this.showAgentArea = !this.showAgentArea;
           this.sendState();
           bus.emit('commands:changed');
         },
@@ -92,42 +92,42 @@ class WhipController {
     ));
   }
 
-  private selectTarget(): void {
-    if (this.mode === 'target') return;
-    this.modeBeforeTarget = this.mode;
-    this.setMode('target');
+  private selectAgentArea(): void {
+    if (this.mode === 'agentArea') return;
+    this.modeBeforeAgentArea = this.mode;
+    this.setMode('agentArea');
   }
 
   private setMode(next: Mode): void {
     const wasWhip = this.mode === 'whip';
     this.mode = next;
-    if (next !== 'target') this.selector.close();
+    if (next !== 'agentArea') this.selector.close();
     if (next === 'whip') {
       this.overlays.show();
     } else {
       this.overlays.hide();
-      if (next === 'target') this.selector.open();
+      if (next === 'agentArea') this.selector.open();
     }
     // The selector windows request the state themselves after they load.
-    if (next !== 'target') this.sendState();
+    if (next !== 'agentArea') this.sendState();
     if (wasWhip !== (next === 'whip')) this.ctx.bus.emit('whip:changed', next === 'whip');
     this.ctx.bus.emit('commands:changed');
   }
 
-  private leaveTarget(): void {
-    this.setMode(this.modeBeforeTarget === 'whip' ? 'whip' : 'off');
+  private leaveAgentAreaSelect(): void {
+    this.setMode(this.modeBeforeAgentArea === 'whip' ? 'whip' : 'off');
   }
 
-  private cancelTarget(): void {
-    if (this.mode === 'target') this.leaveTarget();
+  private cancelAgentAreaSelect(): void {
+    if (this.mode === 'agentArea') this.leaveAgentAreaSelect();
   }
 
   private sendState(): void {
     const { area, words, config, mascot, isActive } = this.ctx;
     const base: BaseState = {
       mode: this.mode,
-      target: area.rect,
-      showTarget: this.showTarget,
+      agentArea: area.rect,
+      showAgentArea: this.showAgentArea,
       words: words.words,
       config: config.config,
       mascot: mascot.state,
@@ -147,19 +147,19 @@ class WhipController {
 
   private bindIpc(): void {
     const s = this.ctx.subscriptions;
-    s.add(onIpc<Rect>(IPC.setTarget, (e, r) => {
-      if (this.mode !== 'target' || r.width <= MIN_TARGET_PX || r.height <= MIN_TARGET_PX) return;
+    s.add(onIpc<Rect>(IPC.setAgentArea, (e, r) => {
+      if (this.mode !== 'agentArea' || r.width <= MIN_AREA_PX || r.height <= MIN_AREA_PX) return;
       const g = this.selector.toGlobal(e.sender, r);
       if (!g) return;
-      this.leaveTarget();
+      this.leaveAgentAreaSelect();
       this.ctx.area.set(g);
       // The agent area is new. Send the mascot to it.
       this.ctx.mascot.respawn();
     }));
     s.add(onIpc<Rect | null>(IPC.dragUpdate, (e, r) => {
-      if (this.mode === 'target') this.selector.mirrorDrag(e.sender, r);
+      if (this.mode === 'agentArea') this.selector.mirrorDrag(e.sender, r);
     }));
-    s.add(onIpc(IPC.cancelTarget, () => this.cancelTarget()));
+    s.add(onIpc(IPC.cancelAgentAreaSelect, () => this.cancelAgentAreaSelect()));
     // The active overlay found a hit on the mascot. Start the hurt and hop animation of the mascot.
     // All windows show the animation.
     s.add(onIpc(IPC.mascotHit, () => { this.ctx.mascot.hit(); }));

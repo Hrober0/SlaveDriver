@@ -13,7 +13,7 @@ const path = require('path');
 // Before it answers, the app can look up the parent processes of this process (about 1 s on Windows).
 // It does this one time per session. The hook runs async, so the wait does not slow Claude Code.
 const TIMEOUT_MS = 6000;
-const busFile = process.env.SLAVEDRIVER_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
+const agentBusFile = process.env.SLAVEDRIVER_AGENT_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
 
 const done = () => process.exit(0);
 setTimeout(done, TIMEOUT_MS * 2).unref();
@@ -68,18 +68,18 @@ function toEvent(h) {
   }
 }
 
-function post(bus, event) {
+function post(agentBus, event) {
   const body = JSON.stringify(event);
   const req = http.request({
     host: '127.0.0.1',
-    port: bus.port,
+    port: agentBus.port,
     path: '/v1/events',
     method: 'POST',
     timeout: TIMEOUT_MS,
     headers: {
       'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(body),
-      Authorization: `Bearer ${bus.token}`,
+      Authorization: `Bearer ${agentBus.token}`,
     },
   }, (res) => { res.resume(); res.on('end', done); });
   req.on('timeout', () => req.destroy());
@@ -103,13 +103,13 @@ process.stdin.on('end', () => {
     if (event.host.app !== 'terminal' && Number.isInteger(editorPid) && editorPid > 0) event.host.pid = editorPid;
     event.pid = process.pid;
     event.ts = Date.now();
-    let bus;
+    let agentBus;
     try {
-      bus = JSON.parse(fs.readFileSync(busFile, 'utf8'));
+      agentBus = JSON.parse(fs.readFileSync(agentBusFile, 'utf8'));
     } catch {
       return done();   // the app does not run
     }
-    post(bus, event);
+    post(agentBus, event);
   } catch {
     done();
   }

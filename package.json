@@ -9,7 +9,7 @@
     "typecheck": "tsc -p .",
     "check": "npm run typecheck && npm run check:platform && npm run build",
     "start": "npm run build && node scripts/start.js",
-    "start:target": "npm run build && node scripts/start.js --show-target",
+    "start:area": "npm run build && node scripts/start.js --show-agent-area",
     "check:platform": "node scripts/check-platform.mjs",
     "dev": "node scripts/dev.mjs"
   },

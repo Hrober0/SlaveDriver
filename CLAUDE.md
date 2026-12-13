@@ -1,7 +1,7 @@
 # SlaveDriver ("the driver")
 
 SlaveDriver is an Electron desktop overlay. It has a mascot, a physics whip, a command palette and
-toasts for coding agents in any number of VS Code windows.
+toasts for coding agents in any number of editor windows.
 
 - Read [RULES.md](RULES.md) before you change behaviour, motion, toasts or structure. Cite the rule
   id in a code comment when a value implements a rule.

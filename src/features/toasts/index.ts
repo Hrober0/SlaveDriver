@@ -38,8 +38,8 @@ const APP_NAMES: Record<string, string> = {
  */
 export const toastsFeature: Feature = {
   id: 'toasts',
-  title: 'Toast notifications',
-  description: 'Stacked notifications next to the mascot; click one to open that agent.',
+  title: 'Toasts',
+  description: 'Toasts stack next to the mascot; click one to open that agent.',
   enabledByDefault: true,
   configDefaults: {
     position: 'mascot',
@@ -74,14 +74,14 @@ class ToastController {
     s.add(() => { if (this.win && !this.win.isDestroyed()) this.win.destroy(); });
     s.add(ctx.bus.on('agents:alert', (a) => this.onAlert(a)));
     s.add(ctx.bus.on('agents:changed', (list) => this.onAgents(list)));
-    s.add(ctx.bus.on('notify', (n) => this.onNotice(n)));
+    s.add(ctx.bus.on('notice', (n) => this.onNotice(n)));
     s.add(ctx.bus.on('mascot:changed', () => this.place()));
     s.add(ctx.bus.on('features:changed', () => this.place()));
     this.bindIpc();
     s.add(ctx.commands.register({
       id: 'toasts.dismissAll',
-      title: 'Dismiss all notifications',
-      keywords: ['clear', 'toasts', 'close'],
+      title: 'Dismiss all toasts',
+      keywords: ['clear', 'notifications', 'close'],
       visible: () => this.live.size > 0,
       run: () => { for (const id of this.live.keys()) this.dismiss(id); },
     }));

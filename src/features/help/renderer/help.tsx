@@ -90,7 +90,7 @@ function Help() {
       plain('Click the tray icon', dim('click'), 'Opens the command palette'),
       plain('Right-click the tray icon', dim('right-click'), 'Menu, including Features on/off'),
     ] : []),
-    plain('Click a notification', dim('click'), "Brings that agent's VS Code window to the front"),
+    plain('Click a toast', dim('click'), 'Brings the editor window of that agent to the front'),
   ];
   const paletteKeys: Row[] = [
     plain('Filter', dim('type'), 'Every word must match the name, section or description'),
@@ -99,7 +99,7 @@ function Help() {
     plain('Close', <Kbd size="xs">Esc</Kbd>),
     plain('Remove an agent from the list', <Group gap={3}><Kbd size="xs">Shift</Kbd><Kbd size="xs">Del</Kbd></Group>, 'Or its × button; it comes back with its next activity'),
     plain('This cheat sheet', <Kbd size="xs">F1</Kbd>),
-    plain('Agent windows', dim('top of palette'), 'One row per open agent: jump to its VS Code window'),
+    plain('Agent windows', dim('top of palette'), 'One row per open agent: jump to its editor window'),
   ];
 
   return (

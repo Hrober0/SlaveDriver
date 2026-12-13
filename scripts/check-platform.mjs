@@ -10,7 +10,7 @@ import os from 'os';
 const FORBIDDEN = [
   [/process\.platform/, 'process.platform (use platform.info)'],
   [/\b(XDG_[A-Z_]+|WAYLAND_DISPLAY)\b/, 'desktop env variables (use platform.info)'],
-  [/\bglobalShortcut\b/, 'globalShortcut (use platform.hotkeys)'],
+  [/\bglobalShortcut\b/, 'globalShortcut (use platform.shortcuts)'],
   [/\bNotification\b.*from 'electron'|import \{[^}]*\bNotification\b[^}]*\} from 'electron'/, 'Electron Notification (use platform.notifier)'],
   [/from 'child_process'/, 'child_process (use platform.launcher)'],
   [/import \{[^}]*\bshell\b[^}]*\} from 'electron'/, 'Electron shell (use platform.launcher)'],

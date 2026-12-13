@@ -14,7 +14,7 @@ const TRANSIENT_GROUPS = new Set(['agents.windows']);
 export const helpFeature: Feature = {
   id: 'help',
   title: 'Help',
-  description: 'Cheat sheet of every command, shortcut and mouse gesture.',
+  description: 'Cheat sheet of every command, shortcut and mouse action.',
   enabledByDefault: true,
   activate(ctx) {
     activateHelp(ctx);

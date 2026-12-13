@@ -21,6 +21,7 @@ Comments, docs and replies use these terms with these meanings only.
 | **hook** | A command that Claude Code runs on its own events. Our hook runs the adapter. |
 | **adapter** | A script that turns the hook data of one agent tool into agent events (`hooks/claude-code.js`). |
 | **editor window** | The VS Code (or Cursor, Windsurf) window that an agent runs in. |
+| **editor process** | The main process of the editor app. One editor process has many editor windows. Field: `host.pid`. |
 | **window process** | The process that lives as long as one editor window. In VS Code, it is the extension host. Field: `windowPid`. |
 | **feature** | One optional part of the app, in `src/features/<id>/`. |
 | **command** | One action with an id. The palette, the menus and the shortcuts run commands. |
@@ -28,16 +29,19 @@ Comments, docs and replies use these terms with these meanings only.
 | **palette** | The command palette window. |
 | **panel** | A popup window built on `PanelWindow`: the palette, the cheat sheet, the usage panel. |
 | **cheat sheet** | The panel that lists every command, shortcut and mouse action. |
-| **toast** | One notification card in the toasts window. |
+| **notice** | A short message for the user (event bus message `notice`). The app shows it as a toast, or as a system notification when the toasts feature is off. |
+| **toast** | One card in the toasts window. It shows one notice. |
 | **system notification** | A notification of the operating system. |
 | **mascot** | The pixel critter in its own window. |
-| **overlay** | One click-through window per display. The overlay draws the whip. |
-| **agent area** | The screen rectangle of the agent UI. Config key: `target` (old name). |
+| **display window** | A frameless, transparent window that covers exactly one display (`src/core/display-window.ts`). |
+| **overlay** | One click-through display window per display. The overlay draws the whip. |
+| **agent area** | The screen rectangle of the agent UI. Config key: `agentArea`. |
 | **handle, lash, tip** | The three parts of the whip, from the hand to the end. |
 | **flick** | The hand changes direction quickly (out and back). |
 | **crack** | The tip moves faster than `crackSpeed` just after a flick. |
 | **hit** | The tip moves faster than `hitSpeed` just after a flick and touches the mascot (or the agent area). |
 | **platform layer** | `src/platform/`. All code that differs between operating systems. |
+| **token range** | One time range of the token usage (5 h, today, 7 days). Type: `UsageRange`. |
 | **plan limits** | The usage limits of the Claude account, in percent. |
 | **token usage** | Tokens counted from the transcripts on this computer. |
 | **transcript** | The `.jsonl` log of one Claude Code session in `~/.claude/projects/`. |

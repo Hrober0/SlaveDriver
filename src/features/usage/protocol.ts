@@ -12,7 +12,7 @@ export interface TokenCounts {
   requests: number;
 }
 
-export interface UsageWindow {
+export interface UsageRange {
   label: string;
   /** Start of the rolling time window (ms since the epoch). */
   since: number;
@@ -23,7 +23,7 @@ export interface UsageWindow {
 }
 
 export interface UsageReport {
-  windows: UsageWindow[];
+  ranges: UsageRange[];
   /** Number of files read. The footer shows it. */
   files: number;
   scannedAt: number;

@@ -30,7 +30,7 @@ html, body { margin: 0; height: 100%; background: transparent !important; overfl
   pointer-events: none;
 }
 
-.toast-card {
+.toast-box {
   position: relative; overflow: hidden;
   padding: 12px 10px 12px 12px;
   background: var(--mantine-color-dark-7) !important;
@@ -38,8 +38,8 @@ html, body { margin: 0; height: 100%; background: transparent !important; overfl
   border-left: 3px solid var(--tone) !important;
   transition: background 120ms ease, transform 120ms ease;
 }
-.toast-card:hover { background: var(--mantine-color-dark-6) !important; }
-.toast-card:active { transform: scale(0.99); }
+.toast-box:hover { background: var(--mantine-color-dark-6) !important; }
+.toast-box:active { transform: scale(0.99); }
 
 .toast-icon {
   flex: none; width: 26px; height: 26px; border-radius: 50%;

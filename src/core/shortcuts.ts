@@ -1,4 +1,4 @@
-import type { Hotkeys } from '../platform/types';
+import type { GlobalShortcuts } from '../platform/types';
 import type { CommandRegistry } from './commands';
 
 /**
@@ -9,26 +9,26 @@ import type { CommandRegistry } from './commands';
 export class ShortcutManager {
   constructor(
     private readonly commands: CommandRegistry,
-    private readonly hotkeys: Hotkeys,
+    private readonly keys: GlobalShortcuts,
     private readonly bindings: () => Record<string, string | null>,
   ) {}
 
   rebind(): void {
-    this.hotkeys.unregisterAll();
-    if (!this.hotkeys.supported) {
+    this.keys.unregisterAll();
+    if (!this.keys.supported) {
       console.warn('Global shortcuts are not available here; bind `electron . --command=<id>` in your desktop settings.');
       return;
     }
     for (const [id, accel] of Object.entries(this.bindings())) {
       // The commands of a feature that is off are not registered. Skip them without a message.
       if (!accel || !this.commands.has(id)) continue;
-      const r = this.hotkeys.register(accel, () => this.commands.run(id));
+      const r = this.keys.register(accel, () => this.commands.run(id));
       if (r === 'taken') console.warn(`Shortcut ${accel} (${id}) is taken by another app.`);
       else if (r === 'invalid') console.warn(`Invalid shortcut "${accel}" for ${id}.`);
     }
   }
 
   dispose(): void {
-    this.hotkeys.unregisterAll();
+    this.keys.unregisterAll();
   }
 }

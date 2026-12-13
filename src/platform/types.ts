@@ -40,10 +40,10 @@ export interface WindowPlacer {
   readonly name: string;
 }
 
-export type HotkeyResult = 'ok' | 'taken' | 'invalid' | 'unsupported';
+export type ShortcutResult = 'ok' | 'taken' | 'invalid' | 'unsupported';
 
-export interface Hotkeys {
-  register(accelerator: string, fn: () => void): HotkeyResult;
+export interface GlobalShortcuts {
+  register(accelerator: string, fn: () => void): ShortcutResult;
   unregisterAll(): void;
   /** False where shortcuts cannot work. Then use the `--command=<id>` launcher fallback. */
   readonly supported: boolean;
@@ -92,7 +92,7 @@ export interface Platform {
   readonly info: PlatformInfo;
   readonly cursor: CursorProvider;
   readonly windows: WindowPlacer;
-  readonly hotkeys: Hotkeys;
+  readonly shortcuts: GlobalShortcuts;
   readonly notifier: Notifier;
   readonly launcher: Launcher;
   readonly processes: Processes;

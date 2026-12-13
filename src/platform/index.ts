@@ -4,7 +4,7 @@ import { app } from 'electron';
 import path from 'path';
 import { CompositeCursor, type CursorSource } from './cursor/cursor-source';
 import { KWinCursor } from './cursor/kwin-cursor';
-import { createHotkeys } from './hotkeys';
+import { createShortcuts } from './shortcuts';
 import { describeInfo, detectPlatform, type PlatformInfo } from './info';
 import { createLauncher } from './launcher';
 import { createProcesses } from './processes';
@@ -53,7 +53,7 @@ export function createPlatform(userData: string, info: PlatformInfo = detectPlat
     info,
     cursor,
     windows: createWindowPlacer(info),
-    hotkeys: createHotkeys(info),
+    shortcuts: createShortcuts(info),
     notifier: createNotifier(info),
     launcher: createLauncher(info),
     processes: createProcesses(info),
@@ -67,8 +67,8 @@ export function createPlatform(userData: string, info: PlatformInfo = detectPlat
       `system:   ${describeInfo(info)}`,
       `cursor:   ${cursor.name}${cursor.global ? '' : ' [not global]'}`,
       `windows:  ${platform.windows.name}`,
-      `hotkeys:  ${platform.hotkeys.name}`,
-      `notices:  ${platform.notifier.name}${platform.notifier.supported ? '' : ' [unavailable]'}`,
+      `shortcuts: ${platform.shortcuts.name}`,
+      `notifier: ${platform.notifier.name}${platform.notifier.supported ? '' : ' [unavailable]'}`,
       `launcher: ${platform.launcher.name}`,
       `processes: ${platform.processes.name}`,
     ],

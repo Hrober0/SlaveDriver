@@ -10,21 +10,21 @@ function defaultArea(): Rect {
   return { x: wa.x + wa.width - w, y: wa.y, width: w, height: wa.height };
 }
 
-/** The agent area: the screen rectangle of the agent UI. The mascot hops near it. It is stored in config.json (key `target`). */
+/** The agent area: the screen rectangle of the agent UI. The mascot hops near it. It is stored in config.json (key `agentArea`). */
 export class AgentArea {
   constructor(private readonly config: ConfigStore, private readonly bus: EventBus) {}
 
   get rect(): Rect {
-    return this.config.config.target || defaultArea();
+    return this.config.config.agentArea || defaultArea();
   }
 
   get isDefault(): boolean {
-    return !this.config.config.target;
+    return !this.config.config.agentArea;
   }
 
   /** A null value resets the agent area to the default. */
   set(r: Rect | null): void {
-    this.config.setTarget(r && {
+    this.config.setAgentArea(r && {
       x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height),
     });
     this.bus.emit('area:changed', this.rect);

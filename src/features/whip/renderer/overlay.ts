@@ -1,26 +1,26 @@
 // Overlay renderer entry. It receives the state from the main process, runs the frame loop and connects the modules.
 import { translate, type Point, type Rect } from '../../../shared/geometry';
-import type { WhipApi } from '../../../shared/ipc';
+import type { OverlayApi } from '../../../shared/ipc';
 import type { Mode, RendererState, SharedMascot } from '../../../shared/types';
 import { playCrack, speak } from './audio';
 import { canvas, ctx, resizeCanvas } from './canvas';
 import { Cracks, Popups } from './effects';
 import { HitJudge } from './hit-judge';
 import { drawMascot, mascotPose, type MascotPose } from '../../../shared/critter';
-import { drawTargetOutline, hitFlash, TargetPicker } from './target';
+import { drawAgentAreaOutline, hitFlash, AgentAreaPicker } from './agent-area';
 import { WhipRope } from './whip/rope';
 import { drawWhip } from './whip/whip-renderer';
 
 declare global {
   interface Window {
-    whipApi: WhipApi;
+    overlayApi: OverlayApi;
   }
 }
 
-const api = window.whipApi;
+const api = window.overlayApi;
 
 let state: RendererState | null = null;
-let target: Rect | null = null;              // window-local agent area
+let agentArea: Rect | null = null;           // window-local agent area
 let sharedMascot: SharedMascot | null = null;
 let mascot: MascotPose | null = null;        // window-local, calculated each frame
 let hitAt = 0;                               // performance.now() of the last hit, for the agent area flash
@@ -28,7 +28,7 @@ let hitAt = 0;                               // performance.now() of the last hi
 const rope = new WhipRope(() => state!.config.whip);
 const cracks = new Cracks();
 const popups = new Popups();
-const picker = new TargetPicker(canvas, api);
+const picker = new AgentAreaPicker(canvas, api);
 
 const pick = <T>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
@@ -55,12 +55,12 @@ api.onState((s) => {
   const prevMode: Mode = state?.mode ?? 'off';
   const prevActive = state?.active ?? false;
   state = { ...s, active: !!s.active };
-  target = s.target && translate(s.target, s.origin, -1);
+  agentArea = s.agentArea && translate(s.agentArea, s.origin, -1);
   sharedMascot = s.mascot;
-  document.body.classList.toggle('target', s.mode === 'target');
+  document.body.classList.toggle('agent-area', s.mode === 'agentArea');
   // The whip starts again from rest when the user draws it or when it moves to or from this display.
   if ((s.mode === 'whip' && prevMode !== 'whip') || state.active !== prevActive) rope.reset();
-  picker.setEnabled(s.mode === 'target');
+  picker.setEnabled(s.mode === 'agentArea');
   resizeCanvas();
 });
 
@@ -75,10 +75,10 @@ function drawWhipMode(s: RendererState, frameMs: number, now: number): void {
   const wallNow = Date.now();
   if (s.config.whipTheMascot) mascot = mascotPose(sharedMascot, s.origin, wallNow);
   if (s.active) {
-    rope.simulate(frameMs, (tip, speed, flick) => judge.judge(tip, speed, flick, { config: s.config, target, mascot }, performance.now()));
+    rope.simulate(frameMs, (tip, speed, flick) => judge.judge(tip, speed, flick, { config: s.config, agentArea, mascot }, performance.now()));
   }
-  if (target && s.showTarget) {
-    drawTargetOutline(ctx, target, { flash: hitFlash(now, hitAt), fillOnFlash: !s.config.whipTheMascot });
+  if (agentArea && s.showAgentArea) {
+    drawAgentAreaOutline(ctx, agentArea, { flash: hitFlash(now, hitAt), fillOnFlash: !s.config.whipTheMascot });
   }
   // The mascot window draws the mascot at rest. The overlays draw only the hurt and hop. If the
   // mascot feature is off, the overlays draw all mascot states.
@@ -93,7 +93,7 @@ function frame(now: number): void {
   const frameMs = now - lastFrame;
   lastFrame = now;
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  if (state?.mode === 'target') picker.draw(ctx, target);
+  if (state?.mode === 'agentArea') picker.draw(ctx, agentArea);
   else if (state?.mode === 'whip') drawWhipMode(state, frameMs, now);
   requestAnimationFrame(frame);
 }

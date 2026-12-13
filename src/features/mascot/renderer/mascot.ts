@@ -251,8 +251,8 @@ function frame(now: number): void {
   const sleeping = asleep(now);
 
   // Pendulum: the mascot swings against the motion while it is carried or flies.
-  const target = dragging && !calm ? Math.max(-1, Math.min(1, -vel.vx / 2200)) : 0;
-  tiltVel += ((target - tilt) * 90 - tiltVel * 7) / 60;
+  const tiltGoal = dragging && !calm ? Math.max(-1, Math.min(1, -vel.vx / 2200)) : 0;
+  tiltVel += ((tiltGoal - tilt) * 90 - tiltVel * 7) / 60;
   tilt += tiltVel / 60;
   if (!dragging && Math.abs(tilt) < 0.01 && Math.abs(tiltVel) < 0.01) { tilt = 0; tiltVel = 0; }
 

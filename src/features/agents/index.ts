@@ -2,7 +2,7 @@ import path from 'path';
 import type { AgentAlert, AgentEvent, AgentInfo, AgentStatus } from '../../shared/agent-protocol';
 import type { Command } from '../../core/commands';
 import type { Feature, FeatureContext } from '../../core/feature';
-import { AgentBusServer, discoveryFile } from './bus-server';
+import { AgentBusServer, discoveryFile } from './agent-bus-server';
 import { focusAgentWindow } from './focus';
 import { claudeSettingsFile, hookCommand, hooksInstalled, hooksOutdated, installHooks, uninstallHooks } from './hooks-installer';
 import { AgentRegistry } from './registry';
@@ -45,8 +45,8 @@ const SWEEP_MS = 15_000;
  */
 export const agentsFeature: Feature = {
   id: 'agents',
-  title: 'Agent notifications',
-  description: 'Tells you when agents in any VS Code window finish or need an answer; jump to them.',
+  title: 'Agent events',
+  description: 'Tells you when agents in any editor window finish or need an answer; jump to them.',
   enabledByDefault: true,
   configDefaults: {
     port: 47777,
@@ -92,7 +92,7 @@ class AgentsController {
     });
     this.server.start(this.cfg.port).catch((e) => {
       console.error('Agent bus failed to start:', e);
-      ctx.bus.emit('notify', { title: 'Agent notifications are off', text: `Could not open the local agent bus: ${(e as Error).message}` });
+      ctx.bus.emit('notice', { title: 'Agent events are off', text: `Could not open the local agent bus: ${(e as Error).message}` });
     });
     s.add(() => this.server.stop());
     // The agent list survives a restart of the app (state.json). The first sweep removes the agents
@@ -173,7 +173,7 @@ class AgentsController {
     const err = await focusAgentWindow(agent, this.cfg.editors, this.ctx.platform.launcher);
     if (err) {
       console.warn(`Jump to ${agent.title} failed: ${err}`);
-      this.ctx.bus.emit('notify', { title: `Can't open ${agent.title}`, text: err, tone: 'attention' });
+      this.ctx.bus.emit('notice', { title: `Can't open ${agent.title}`, text: err, tone: 'attention' });
     }
   }
 
@@ -222,8 +222,8 @@ class AgentsController {
       },
       {
         id: 'agents.mute',
-        title: () => (muted() ? 'Unmute agent notifications' : 'Mute agent notifications for 1 hour'),
-        keywords: ['quiet', 'silence', 'do not disturb', 'dnd', 'focus'],
+        title: () => (muted() ? 'Unmute agent notices' : 'Mute agent notices for 1 hour'),
+        keywords: ['notifications', 'quiet', 'silence', 'do not disturb', 'dnd', 'focus'],
         checked: muted,
         run: () => {
           this.mutedUntil = muted() ? 0 : Date.now() + MUTE_MS;
@@ -232,8 +232,8 @@ class AgentsController {
       },
       {
         id: 'agents.test',
-        title: 'Send a test notification',
-        keywords: ['try', 'demo'],
+        title: 'Send a test notice',
+        keywords: ['notification', 'try', 'demo'],
         run: () => this.registry.apply({
           v: 1, source: 'slavedriver', sessionId: `test-${Date.now()}`, type: 'question',
           title: 'Test agent', message: 'Should I rewrite everything in Rust?',
@@ -248,9 +248,9 @@ class AgentsController {
         run: () => {
           try {
             const file = installHooks(this.hookCommand);
-            bus.emit('notify', { title: 'Claude Code connected', text: `Hooks added to ${file}. New and resumed sessions will report in.`, tone: 'done' });
+            bus.emit('notice', { title: 'Claude Code connected', text: `Hooks added to ${file}. New and resumed sessions will report in.`, tone: 'done' });
           } catch (e) {
-            bus.emit('notify', { title: 'Could not install hooks', text: (e as Error).message });
+            bus.emit('notice', { title: 'Could not install hooks', text: (e as Error).message });
           }
           bus.emit('commands:changed');
         },
@@ -262,9 +262,9 @@ class AgentsController {
         run: () => {
           try {
             uninstallHooks();
-            bus.emit('notify', { title: 'Claude Code disconnected', text: 'SlaveDriver hooks removed.' });
+            bus.emit('notice', { title: 'Claude Code disconnected', text: 'SlaveDriver hooks removed.' });
           } catch (e) {
-            bus.emit('notify', { title: 'Could not remove hooks', text: (e as Error).message });
+            bus.emit('notice', { title: 'Could not remove hooks', text: (e as Error).message });
           }
           bus.emit('commands:changed');
         },

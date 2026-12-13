@@ -51,7 +51,7 @@ function Toast({ item, onDismiss, onAction, onGone }: {
     >
       <div className="toast-inner">
         <Paper
-          className="toast-card"
+          className="toast-box"
           withBorder
           shadow="lg"
           radius="lg"

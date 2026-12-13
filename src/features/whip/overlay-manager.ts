@@ -3,7 +3,7 @@ import { containsPoint, type Point } from '../../shared/geometry';
 import { IPC } from '../../shared/ipc';
 import type { CursorLocator, WindowPlacer } from '../../platform/types';
 import type { BaseState } from './index';
-import { alive, createLayerWindow } from '../../core/layer-window';
+import { alive, createDisplayWindow } from '../../core/display-window';
 
 interface Overlay {
   win: BrowserWindow;
@@ -40,7 +40,7 @@ export class OverlayManager {
   create(): void {
     this.destroy();
     this.overlays = screen.getAllDisplays().map((display) => {
-      const win = createLayerWindow(display, { clickThrough: true, onPinned: this.requestState, placer: this.placer });
+      const win = createDisplayWindow(display, { clickThrough: true, onPinned: this.requestState, placer: this.placer });
       win.webContents.on('did-finish-load', this.requestState);
       return { win, display };
     });

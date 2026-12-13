@@ -37,12 +37,12 @@ export function appCommands(s: AppServices, features: FeatureHost, featuresFile:
     {
       id: 'app.platformInfo',
       title: 'Show platform info',
-      detail: 'Which cursor, window, shortcut and notification implementation is in use',
+      detail: 'Which cursor, window, shortcut and system notification implementation is in use',
       keywords: ['debug', 'system', 'linux', 'windows', 'wayland', 'diagnostics'],
       run: () => {
         const lines = s.platform.describe();
         console.log(lines.join('\n'));
-        s.bus.emit('notify', { title: 'Platform', text: lines.join(' · ') });
+        s.bus.emit('notice', { title: 'Platform', text: lines.join(' · ') });
       },
     },
     {

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import type { TokenCounts, UsageReport, UsageWindow } from './protocol';
+import type { TokenCounts, UsageReport, UsageRange } from './protocol';
 
 /** The scanner does not read transcripts older than this. */
 const MAX_AGE_MS = 7 * 24 * 3600_000;
@@ -147,7 +147,7 @@ export class UsageScanner {
       ['Today', midnight.getTime()],
       ['Last 7 days', now - MAX_AGE_MS],
     ];
-    const windows: UsageWindow[] = defs.map(([label, since]) => {
+    const ranges: UsageRange[] = defs.map(([label, since]) => {
       const totals: TokenCounts = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, requests: 0 };
       const projects = new Map<string, number>();
       const models = new Map<string, number>();
@@ -168,6 +168,6 @@ export class UsageScanner {
         [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, tokens]) => ({ name, tokens }));
       return { label, since, totals, projects: top(projects, 5), models: top(models, 4) };
     });
-    return { windows, files: this.files.size, scannedAt: now, partial, source: this.dir };
+    return { ranges, files: this.files.size, scannedAt: now, partial, source: this.dir };
   }
 }

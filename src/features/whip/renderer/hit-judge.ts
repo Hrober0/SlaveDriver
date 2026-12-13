@@ -16,7 +16,7 @@ export interface HitJudgeEvents {
 
 export interface Arena {
   config: Config;
-  target: Rect | null;
+  agentArea: Rect | null;
   mascot: MascotPose | null;
 }
 
@@ -33,7 +33,7 @@ export class HitJudge {
    *   hit need a flick. A fast cursor move with a stop also swings the lash hard, but it is not a flick.
    */
   judge(tip: RopePoint, speed: number, flick: boolean, arena: Arena, now: number): void {
-    const { config: cfg, target, mascot } = arena;
+    const { config: cfg, agentArea, mascot } = arena;
 
     // One crack per swing. The judge arms again only after the tip slows down.
     if (speed < cfg.crackSpeed * CRACK_REARM) this.armed = true;
@@ -43,7 +43,7 @@ export class HitJudge {
       this.events.crack(tip, Math.min(2, speed / cfg.crackSpeed), speed);
     }
 
-    if (!flick || !target || speed < cfg.hitSpeed || now - this.lastHit < cfg.hitCooldownMs) return;
+    if (!flick || !agentArea || speed < cfg.hitSpeed || now - this.lastHit < cfg.hitCooldownMs) return;
     if (cfg.whipTheMascot) {
       // Only the tip counts. The check uses the full path of the tip in this step. Thus a fast tip
       // cannot pass through the mascot between two steps.
@@ -52,7 +52,7 @@ export class HitJudge {
         this.lastHit = now;
         this.events.hit({ x: mascot.x, y: mascot.y - 40 }, speed, true);
       }
-    } else if (inRect(tip, target)) {
+    } else if (inRect(tip, agentArea)) {
       this.lastHit = now;
       this.events.hit({ x: tip.x, y: tip.y }, speed, false);
     }

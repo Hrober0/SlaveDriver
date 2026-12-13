@@ -349,7 +349,7 @@ class MascotWindowController {
         keywords: ['poke', 'talk', 'complain'],
         run: () => {
           const text = `${pick(words.words.first)} ${pick(words.words.second)}`.trim();
-          this.ctx.bus.emit('notify', { title: 'Mascot says', text: text.toUpperCase() });
+          this.ctx.bus.emit('notice', { title: 'Mascot says', text: text.toUpperCase() });
           this.send(MASCOT_CH.react, { kind: 'alarm' } satisfies ReactMsg);
         },
       },

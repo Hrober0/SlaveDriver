@@ -23,7 +23,7 @@ export interface AppEvents {
   /** An agent needs the user: it finished, asked a question, or waits for permission. */
   'agents:alert': AgentAlert;
   /** A short message for the user. It shows as a toast, or as a system notification when the toasts feature is off. */
-  'notify': Notice;
+  'notice': Notice;
 }
 
 export interface Notice {

@@ -2,7 +2,7 @@ import { BrowserWindow, type Display } from 'electron';
 import path from 'path';
 import type { WindowPlacer } from '../platform/types';
 
-export interface LayerWindowOptions {
+export interface DisplayWindowOptions {
   /** true: the window is click-through and never gets focus (the overlay). false: a normal window that takes input. */
   clickThrough: boolean;
   /** Called each time the window is pinned (again) to its display. */
@@ -15,7 +15,7 @@ const PRELOAD = path.join(__dirname, 'preload.js');
 const PAGE = path.join(__dirname, 'overlay.html');
 
 /** A window that covers exactly one display. The window has no frame, is transparent and is always on top. */
-export function createLayerWindow(display: Display, opts: LayerWindowOptions): BrowserWindow {
+export function createDisplayWindow(display: Display, opts: DisplayWindowOptions): BrowserWindow {
   const win = new BrowserWindow({
     ...display.bounds,
     show: false,

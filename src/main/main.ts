@@ -52,7 +52,7 @@ function run(): void {
   const words = new WordsStore(path.join(ROOT, 'words.json'));
   const platform = createPlatform(userData, platformInfo);
   const commands = new CommandRegistry((id) => config.config.shortcuts[id] || undefined);
-  const shortcuts = new ShortcutManager(commands, platform.hotkeys, () => config.config.shortcuts);
+  const shortcuts = new ShortcutManager(commands, platform.shortcuts, () => config.config.shortcuts);
   const area = new AgentArea(config, bus);
 
   let services: AppServices;
@@ -86,7 +86,7 @@ function run(): void {
   };
 
   app.on('second-instance', (_e, argv) => {
-    const id = commandArg(argv) ?? (argv.includes('--select-target') ? 'area.select' : null);
+    const id = commandArg(argv) ?? (argv.includes('--select-agent-area') ? 'area.select' : null);
     if (id) commands.run(id);
     // A second start without --command does nothing visible. Before, it drew the whip, and a toast
     // made it noisy: a dev watcher can start the app on each build. Use --command=<id> for actions.
@@ -114,7 +114,7 @@ function run(): void {
       features.sync();
     });
     // When the toasts feature is off, messages go to system notifications (RULES.md N6).
-    bus.on('notify', (n) => {
+    bus.on('notice', (n) => {
       if (!features.isActive('toasts')) platform.notifier.show({ title: n.title, body: n.text });
     });
 

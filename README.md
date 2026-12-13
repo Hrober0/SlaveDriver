@@ -38,12 +38,12 @@ In a completely real\* internal study, SlaveDriver delivered measurable gains:
 ```sh
 npm install
 npm start                 # agent area outline hidden (default)
-npm run start:target      # agent area outline visible
+npm run start:area        # agent area outline visible
 ```
 
 **Start with one click.** On Windows, double-click `SlaveDriver.bat`. For a desktop icon, right-click the file and select **Send to → Desktop (create shortcut)**. On Linux, run `chmod +x slavedriver.sh` one time. Then run `./slavedriver.sh` or double-click it. The first start installs the dependencies.
 
-`npm start -- --show-target` also shows the agent area outline. The tray menu can show or hide the outline while the app runs.
+`npm start -- --show-agent-area` also shows the agent area outline. The tray menu can show or hide the outline while the app runs.
 
 The app shows a tray icon. Click the tray icon (or press `Ctrl+Alt+Space`) to open the palette. Right-click the tray icon for a menu.
 
@@ -60,7 +60,7 @@ The mascot is on the screen all the time, also when the whip is not drawn.
 
 ## Toasts
 
-Toasts are dark notification cards. They slide in next to the mascot and stack. The newest toast is closest to the mascot. `toasts.position` can put the stack in a screen corner instead.
+Toasts are dark cards. They slide in next to the mascot and stack. The newest toast is closest to the mascot. `toasts.position` can put the stack in a screen corner instead.
 
 - Each agent toast names the agent and the project. Click the toast (or **Open**) to bring the editor window of that agent to the front.
 - A "finished" toast fades out after `toasts.doneSeconds`. A thin bar shows the time left. Hover pauses the time.
@@ -86,11 +86,11 @@ Useful commands:
 | Set agent area… / Reset / Show outline | Sets where the mascot hops and where the whip counts hits. |
 | Mascot: come here / go back / say something | Moves the mascot to the pointer, sends it back to the agent area, or makes it complain. |
 | Show mascot | Shows or hides the mascot. |
-| Mute agent notifications for 1 hour | Stops toasts and system notifications for agent events for 1 hour. |
+| Mute agent notices for 1 hour | Stops toasts and system notifications for agent events for 1 hour. |
 | Mark all agents as seen / Forget finished agents | Clears the badges. Removes old agents from the list. |
 | Connect Claude Code (install hooks) | Installs the hooks one time. See "Agent events". |
-| Send a test notification | Shows a test toast. |
-| Dismiss all notifications | Closes all toasts. |
+| Send a test notice | Shows a test toast. |
+| Dismiss all toasts | Closes all toasts. |
 | Show token usage | Shows the plan limits in percent with reset times, as Claude Code `/usage` shows them. The app gets them from your Claude account with the Claude Code login. `usage.planLimits: false` switches this off. Also shows the token usage on this computer (last 5 hours, today, last 7 days) by project and model, from the transcripts. |
 | Features: switch on or off… | Opens `features.json`. |
 | Help: cheat sheet | Lists each command with its shortcut and what it does, plus the mouse actions and the palette keys. Also: **F1** in the palette, the tray menu, the right-click menu of the mascot. A global key: `shortcuts["help.show"]`. |
@@ -98,7 +98,7 @@ Useful commands:
 
 The tooltip of the tray icon gives a summary of the agents, for example *SlaveDriver: 2 working, 1 waiting for you*.
 
-## Agent events (Claude Code in any number of VS Code windows)
+## Agent events (Claude Code in any number of editor windows)
 
 Run **Connect Claude Code** from the palette one time. This command adds hooks to the user-level file `~/.claude/settings.json`. A backup of the file stays next to it as `settings.json.slavedriver-backup`. After that, each Claude Code session sends agent events: in a terminal or in VS Code, in any number of windows. A session that started before you connected sends agent events after it is resumed. **Disconnect Claude Code** removes the hooks.
 
@@ -136,7 +136,7 @@ Edit [`words.json`](words.json). A complaint is `random(first) + " " + random(se
 Features have their own file: `features.json` in the same folder. Open it from the palette or the tray menu (**Features: switch on or off…**). Each installed feature is on. Set a feature to `false` to switch it off. When you save the file, the feature stops and its commands, windows and shortcuts go away. The file tells what each feature does.
 
 - `shortcuts`: see "Shortcuts".
-- `target`: the agent area, as an absolute screen rectangle. `null` uses the default: the right 30 % of the primary display.
+- `agentArea`: the agent area, as an absolute screen rectangle. `null` uses the default: the right 30 % of the primary display.
 - `whipTheMascot`: `true`: a hit must touch the mascot. `false`: a fast tip anywhere in the agent area is a hit.
 - `hitSpeed` / `crackSpeed`: the tip speed in px/s for a hit / a crack. A higher `hitSpeed` makes hits harder. Both count only just after a flick. Because of this, a fast pointer move that stops does not make a crack or a hit.
 - `hitCooldownMs`, `speak`, `sound`.
@@ -158,7 +158,7 @@ For changes, use dev mode:
 
 ```sh
 npm run dev               # builds on save; UI changes reload the windows, main-process changes restart the app
-npm run dev -- --show-target   # extra flags go to the app
+npm run dev -- --show-agent-area   # extra flags go to the app
 ```
 
 ```sh
@@ -185,7 +185,7 @@ src/
     help/        cheat sheet
   platform/    platform layer: all code that differs between operating systems and desktops
   shared/      types and code for the main process and the renderer windows
-  preload/     the preload script; it gives `whipApi` and the generic `sd` bridge to the pages
+  preload/     the preload script; it gives `overlayApi` and the generic `sd` bridge to the pages
 hooks/         adapters that the agent tools run (plain JS, no build)
 ```
 
@@ -197,7 +197,7 @@ Each behaviour that is different for an OS or a desktop is behind a small interf
 |---|---|---|
 | `cursor` | Wayland hides the pointer outside our windows | KWin D-Bus script (KDE Wayland), pointer hints from our own windows (other Wayland), Electron |
 | `windows` | KWin moves new XWayland windows; window moves are slow | direct (Windows/macOS), pin again on show + combined moves (Linux) |
-| `hotkeys` | Wayland needs the GlobalShortcuts portal | Electron (portal on under Wayland) |
+| `shortcuts` | Wayland needs the GlobalShortcuts portal | Electron (portal on under Wayland) |
 | `notifier` | Windows notifications / libnotify / Notification Center | Electron |
 | `launcher` | editor CLIs are `.cmd` scripts on Windows | cmd.exe with strict quoting; plain spawn on other systems |
 | `processes` | process list and parent ids | PowerShell CIM (Windows), `ps` (Linux, macOS) |
@@ -212,4 +212,4 @@ The app uses portable Electron APIs (windows, IPC, menus, tray, display geometry
 2. In `activate`, register commands with `ctx.commands.register(...)` and listen with `ctx.bus.on(...)`. Add each listener, window and timer to `ctx.subscriptions`. Then a switch-off cleans everything up.
 3. Add the feature to `src/features/index.ts`. Put a renderer page in `src/features/<id>/renderer/` and add it to the `pages` list in `scripts/build.mjs`. The page talks to the main process through `window.sd` on `sd:<id>:...` channels.
 
-Features never import each other. They work together through event bus messages (`agents:alert`, `mascot:changed`, `notify`, ...) and by running commands of other features by id. So any combination of features works.
+Features never import each other. They work together through event bus messages (`agents:alert`, `mascot:changed`, `notice`, ...) and by running commands of other features by id. So any combination of features works.

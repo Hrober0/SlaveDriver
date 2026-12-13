@@ -9,14 +9,14 @@ export const IPC = {
   mascot: 'mascot',
   drag: 'drag',
   // renderer -> main
-  setTarget: 'set-target',
-  cancelTarget: 'cancel-target',
+  setAgentArea: 'set-agent-area',
+  cancelAgentAreaSelect: 'cancel-agent-area-select',
   dragUpdate: 'drag-update',
   mascotHit: 'mascot-hit',
 } as const;
 
-/** The API that the preload script gives to the overlay as `window.whipApi`. */
-export interface WhipApi {
+/** The API that the preload script gives to the overlay as `window.overlayApi`. */
+export interface OverlayApi {
   onState(cb: (s: RendererState) => void): void;
   /** Cursor position, in coordinates of the receiving window. */
   onCursor(cb: (p: Point) => void): void;
@@ -24,8 +24,8 @@ export interface WhipApi {
   /** Drag box to draw, in coordinates of the receiving window. Null when the drag ended. */
   onDrag(cb: (r: Rect | null) => void): void;
   /** Rect in window coordinates. */
-  setTarget(rect: Rect): void;
-  cancelTarget(): void;
+  setAgentArea(rect: Rect): void;
+  cancelAgentAreaSelect(): void;
   /** Rect in window coordinates. Null when the drag ended. */
   dragUpdate(rect: Rect | null): void;
   mascotHit(): void;

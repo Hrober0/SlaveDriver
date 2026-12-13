@@ -7,14 +7,14 @@ import { AGENT_PROTOCOL_VERSION, parseAgentEvent, type AgentEvent, type AgentInf
 
 const MAX_BODY = 64 * 1024;
 
-/** The file where the hooks of agents look up the port and the token. The path is the same on every OS. It needs no app paths. */
 /** Maximum time that the sender waits while the app handles an agent event. The hook of the sender allows 6 s. */
 const EVENT_WAIT_MS = 4000;
 
+/** The file where the hooks of agents look up the port and the token. The path is the same on every OS. It needs no app paths. */
 export const discoveryFile = (): string =>
-  process.env.SLAVEDRIVER_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
+  process.env.SLAVEDRIVER_AGENT_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
 
-export interface BusHandlers {
+export interface AgentBusHandlers {
   /** Can take some time (process lookups). The sender waits for it, up to EVENT_WAIT_MS. */
   event(e: AgentEvent): void | Promise<void>;
   agents(): AgentInfo[];
@@ -30,7 +30,7 @@ export class AgentBusServer {
   private readonly token = crypto.randomBytes(24).toString('hex');
   port = 0;
 
-  constructor(private readonly handlers: BusHandlers) {}
+  constructor(private readonly handlers: AgentBusHandlers) {}
 
   async start(preferredPort: number): Promise<void> {
     const server = http.createServer((req, res) => this.handle(req, res));

@@ -1,18 +1,18 @@
 // Sandboxed preload. It is bundled into one file, so it can import shared code.
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, SD_PREFIX, type SdBridge, type WhipApi } from '../shared/ipc';
+import { IPC, SD_PREFIX, type SdBridge, type OverlayApi } from '../shared/ipc';
 
 const listen = <T>(channel: string) => (cb: (v: T) => void) => {
   ipcRenderer.on(channel, (_e, v: T) => cb(v));
 };
 
-const whipApi: WhipApi = {
+const overlayApi: OverlayApi = {
   onState: listen(IPC.state),
   onCursor: listen(IPC.cursor),
   onMascot: listen(IPC.mascot),
   onDrag: listen(IPC.drag),
-  setTarget: (rect) => ipcRenderer.send(IPC.setTarget, rect),
-  cancelTarget: () => ipcRenderer.send(IPC.cancelTarget),
+  setAgentArea: (rect) => ipcRenderer.send(IPC.setAgentArea, rect),
+  cancelAgentAreaSelect: () => ipcRenderer.send(IPC.cancelAgentAreaSelect),
   dragUpdate: (rect) => ipcRenderer.send(IPC.dragUpdate, rect),
   mascotHit: () => ipcRenderer.send(IPC.mascotHit),
 };
@@ -29,5 +29,5 @@ const sd: SdBridge = {
   },
 };
 
-contextBridge.exposeInMainWorld('whipApi', whipApi);
+contextBridge.exposeInMainWorld('overlayApi', overlayApi);
 contextBridge.exposeInMainWorld('sd', sd);

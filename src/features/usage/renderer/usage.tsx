@@ -4,7 +4,7 @@ import { Badge, Box, Group, MantineProvider, Paper, Progress, SegmentedControl, 
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { panelStyle, usePanel } from '../../../shared/ui/use-panel';
-import { USAGE_UPDATE, type PlanLimits, type UsageReport, type UsageWindow } from '../protocol';
+import { USAGE_UPDATE, type PlanLimits, type UsageReport, type UsageRange } from '../protocol';
 
 const theme = createTheme({ primaryColor: 'orange', defaultRadius: 'md', fontFamily: 'system-ui, "Segoe UI", sans-serif' });
 
@@ -12,7 +12,7 @@ const theme = createTheme({ primaryColor: 'orange', defaultRadius: 'md', fontFam
 const fmt = (n: number): string =>
   n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 
-function Breakdown({ w }: { w: UsageWindow }) {
+function Breakdown({ w }: { w: UsageRange }) {
   const t = w.totals;
   const all = t.input + t.output + t.cacheWrite + t.cacheRead;
   const parts = [
@@ -101,7 +101,7 @@ function Usage() {
   const [r, setReport] = useState<UsageReport | null>(null);
   useEffect(() => { if (panel.payload) setReport(panel.payload); }, [panel.seq]);
   useEffect(() => { window.sd.on<UsageReport>(USAGE_UPDATE, setReport); }, []);
-  const w = r?.windows[Number(tab)];
+  const w = r?.ranges[Number(tab)];
   return (
     <Box ref={root} p={10}>
       <Paper withBorder shadow="xl" radius="lg" p="md" style={panelStyle(panel.shown)}>
@@ -117,7 +117,7 @@ function Usage() {
             mb="md"
             value={tab}
             onChange={setTab}
-            data={r.windows.map((x, i) => ({ label: x.label, value: String(i) }))}
+            data={r.ranges.map((x, i) => ({ label: x.label, value: String(i) }))}
           />
         )}
         {w ? <Breakdown w={w} /> : <Text c="dimmed" size="sm">No Claude Code transcripts found.</Text>}
