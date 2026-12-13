@@ -1,13 +1,13 @@
 // The mascot window: draws the resting/carried mascot and its badges, and turns
 // pointer input into press/release/menu messages. Main does the actual moving.
-import { drawCritter, restingLook, CRITTER_H, CRITTER_W, type CritterLook, type Eyes } from '../../../shared/critter';
+import { BODY_COLOR, drawCritter, restingLook, CRITTER_H, CRITTER_W, LEFT_ARM, PX, type CritterLook, type Eyes } from '../../../shared/critter';
 import type { SdBridge } from '../../../shared/ipc';
 import { MASCOT_HURT_MS, MASCOT_JUMP_MS } from '../../../shared/mascot-timing';
 import {
   MASCOT_CH, type BadgesMsg, type DragMsg, type MascotLayout, type MascotModelMsg, type MotionMsg,
   type ReactMsg,
 } from '../protocol';
-import { FPS, IDLE, MASCOT_DEFAULTS, REACTION, SLEEP, type MascotConfig } from '../behavior';
+import { FPS, IDLE, MASCOT_DEFAULTS, REACTION, SLEEP, WORKING, type MascotConfig } from '../behavior';
 
 declare global {
   interface Window {
@@ -53,6 +53,9 @@ let glanceAt = -1e9;
 let glanceDir = 1;
 /** Last time the user touched it or an agent had news: it stays awake around these. */
 let lastActivity = performance.now();
+// Working: next hammer strike (start time of the swing).
+let hammerAt = -1e9;
+let nextHammer = performance.now() + 800;
 // Reminders while an agent waits.
 let waitingSince = 0;
 let reminders = 0;
@@ -86,7 +89,9 @@ sd.on<MascotLayout>(MASCOT_CH.layout, (l) => {
 sd.on<MascotModelMsg>(MASCOT_CH.model, (m) => { model = m; });
 sd.on<BadgesMsg>(MASCOT_CH.badges, (b) => {
   if (b.waiting && !badges.waiting) { waitingSince = performance.now(); reminders = 0; }
-  if (b.waiting !== badges.waiting || b.done !== badges.done) wake();
+  // Any change wakes it, including agents starting or finishing work: it falls asleep only
+  // sleepAfterSeconds after the last agent finished (M4).
+  if (b.waiting !== badges.waiting || b.done !== badges.done || b.working !== badges.working) wake();
   badges = b;
 });
 sd.on<MascotConfig>(MASCOT_CH.settings, (c) => { settings = { ...MASCOT_DEFAULTS, ...c }; });
@@ -183,11 +188,24 @@ function busy(now: number): boolean {
   return dragging || puffs.length > 0 || Math.abs(tilt) > 0.01 || now < dizzyUntil
     || since(landAt, 400) || since(bumpAt, 180)
     || since(cheerAt, REACTION.cheer.hops * REACTION.cheer.hopMs)
-    || since(alarmAt, Math.max(REACTION.alarm.hops * REACTION.alarm.hopMs, REACTION.markMs));
+    || since(alarmAt, Math.max(REACTION.alarm.hops * REACTION.alarm.hopMs, REACTION.markMs))
+    || hammering(now);
+}
+
+const HAMMER_MS = WORKING.hammerRaiseMs + WORKING.hammerSmashMs + WORKING.hammerRestMs + WORKING.hammerReturnMs;
+
+/** A hammer swing is in progress (it needs full frame rate for those ~0.9 s). */
+function hammering(now: number): boolean {
+  if (!badges.working || settings.workingAnimation !== 'hammer' || reducedMotion() || dragging) return false;
+  if (now >= nextHammer) {
+    hammerAt = now;
+    nextHammer = now + HAMMER_MS + rand(WORKING.hammerGapMinMs, WORKING.hammerGapMaxMs);   // M3: random gaps
+  }
+  return now - hammerAt < HAMMER_MS;
 }
 
 function asleep(now: number): boolean {
-  return settings.sleepAfterSeconds > 0 && !badges.waiting && !hover && !dragging
+  return settings.sleepAfterSeconds > 0 && !badges.waiting && !badges.working && !hover && !dragging
     && now - lastActivity > settings.sleepAfterSeconds * 1000;
 }
 
@@ -278,6 +296,9 @@ function frame(now: number): void {
     if (sleeping) {
       eyes = 'closed';
     } else if (eyes === 'normal') {
+      if (badges.working && !hover) {
+        look.look = { ...(settings.workingAnimation === 'hammer' ? WORKING.hammerLook : WORKING.look) };   // eyes on the work (M9)
+      }
       if (hover) {
         look.look = { x: 0, y: -1 };
       } else if (!calm) {
@@ -302,6 +323,9 @@ function frame(now: number): void {
     }
   }
   look.eyes = eyes;
+  const showWork = !sleeping && !!badges.working && !dragging && now - alarmAt >= REACTION.markMs;
+  // The hammer is held by the left arm, which then moves with it.
+  if (showWork && settings.workingAnimation === 'hammer') look.hideLeftArm = true;
 
   drawPuffs(now);
   drawCritter(ctx, look);
@@ -310,7 +334,173 @@ function frame(now: number): void {
   if (dragging && speed > 1400 && !calm) drawSweat(a.x, headY + 6, now);
   if (!dragging && now - alarmAt < REACTION.markMs) drawMark('!', a.x, headY - 14, '#ffd43b');
   if (sleeping) drawZ(a.x + CRITTER_W / 2 - 6, headY, now, calm);
+  else if (showWork) drawWorking(a.x, headY, a.y + CRITTER_H / 2, now, calm);
   drawBadges(a.x + CRITTER_W / 2 - 2, headY + 2);
+}
+
+/** Shows that an agent is working, in the configured style (M9). `headY`: top of the sprite. */
+function drawWorking(x: number, headY: number, groundY: number, now: number, still: boolean): void {
+  switch (settings.workingAnimation) {
+    case 'gears': drawGears(x, headY, still ? 0 : now); break;
+    case 'hammer': drawHammer(x, headY, groundY, now, still); break;
+    case 'dots': drawDots(x, headY - 9, now, still); break;
+    case 'none': break;
+  }
+}
+
+/** One gear: `teeth` square teeth around a disc with a hole. */
+function gear(cx: number, cy: number, r: number, teeth: number, angle: number, fill: string): void {
+  const outer = r + 2.6;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a0 = (i / teeth) * Math.PI * 2;
+    const w = (Math.PI / teeth) * 0.55;          // half tooth width (angle)
+    ctx.lineTo(Math.cos(a0 - w * 1.6) * r, Math.sin(a0 - w * 1.6) * r);
+    ctx.lineTo(Math.cos(a0 - w) * outer, Math.sin(a0 - w) * outer);
+    ctx.lineTo(Math.cos(a0 + w) * outer, Math.sin(a0 + w) * outer);
+    ctx.lineTo(Math.cos(a0 + w * 1.6) * r, Math.sin(a0 + w * 1.6) * r);
+  }
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.lineWidth = 1.2;
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.38, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(30,30,30,0.85)';
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Two meshed gears above the head, turning slowly (one big-gear turn per gearTurnMs). */
+function drawGears(x: number, headY: number, now: number): void {
+  const big = { r: 7.5, teeth: 8 }, small = { r: 5, teeth: 6 };
+  const a = (now / WORKING.gearTurnMs) * Math.PI * 2;
+  const b = { x: x - 7, y: headY - 17 };
+  const dist = big.r + small.r + 2.8;
+  const dir = 0.62;                               // radians: small gear sits down-right
+  const s = { x: b.x + Math.cos(dir) * dist, y: b.y + Math.sin(dir) * dist };
+  ctx.save();
+  ctx.globalAlpha = 0.9;
+  gear(b.x, b.y, big.r, big.teeth, a, '#ced4da');
+  // Opposite direction, faster by the tooth ratio; offset by half a tooth so the teeth mesh.
+  gear(s.x, s.y, small.r, small.teeth, -a * (big.teeth / small.teeth) + Math.PI / small.teeth + dir * (1 + big.teeth / small.teeth), '#adb5bd');
+  ctx.restore();
+}
+
+// Arm + hammer geometry, in px. The arm turns at the shoulder (body edge); the handle sits across
+// the hand, pointing up at rest, so swinging the arm down brings the head down on the anvil.
+const ARM_LEN = LEFT_ARM.cols * PX;            // as long as the sprite's arm
+const ARM_W = LEFT_ARM.rows * PX;
+const HANDLE = 15;
+const HEAD = { w: 13, h: 6 };                  // across / along the handle
+/** Where along the arm the fist holds the handle. */
+const HAND = ARM_LEN - 3;
+// Radians, arm turned down from horizontal. At `hit` the arm points almost straight down, so the
+// handle lies nearly flat and the head's face comes down level on the anvil.
+const SWING = { rest: 0, raised: -0.55, hit: 1.35 };
+
+/** Arm angle for a swing that started `t` ms ago (see WORKING.hammer*). */
+function swingAngle(t: number): number {
+  const W = WORKING;
+  const ease = (k: number) => 1 - (1 - k) * (1 - k);
+  if (t < W.hammerRaiseMs) return SWING.rest + (SWING.raised - SWING.rest) * ease(t / W.hammerRaiseMs);
+  if ((t -= W.hammerRaiseMs) < W.hammerSmashMs) return SWING.raised + (SWING.hit - SWING.raised) * (t / W.hammerSmashMs) ** 2;
+  if ((t -= W.hammerSmashMs) < W.hammerRestMs) return SWING.hit;
+  if ((t -= W.hammerRestMs) < W.hammerReturnMs) return SWING.hit + (SWING.rest - SWING.hit) * ease(t / W.hammerReturnMs);
+  return SWING.rest;
+}
+
+/** Local frame of the swinging arm: origin at the shoulder, +x out along the arm, -y "up". */
+function armFrame(shoulder: { x: number; y: number }, ang: number) {
+  const dx = -Math.cos(ang), dy = Math.sin(ang);          // along the arm (to the left, turned down)
+  const ux = -Math.sin(ang), uy = -Math.cos(ang);         // the arm's "up" (handle direction)
+  return (along: number, up: number) => ({ x: shoulder.x + dx * along + ux * up, y: shoulder.y + dy * along + uy * up });
+}
+
+/** The left arm swings a hammer onto a tiny anvil, at random gaps (M9). */
+function drawHammer(x: number, headY: number, groundY: number, now: number, still: boolean): void {
+  const shoulder = { x: x - CRITTER_W / 2 + ARM_LEN, y: headY + (LEFT_ARM.rowTop + LEFT_ARM.rows / 2) * PX };
+  const ang = still ? SWING.rest : swingAngle(now - hammerAt);
+  const hitT = now - hammerAt - WORKING.hammerRaiseMs - WORKING.hammerSmashMs;
+
+  // Anvil under the lowest point of the hammer head at the moment of the hit (fixed on the ground).
+  const hitAt = armFrame(shoulder, SWING.hit);
+  const faceA = hitAt(HAND + HEAD.w / 2, HANDLE), faceB = hitAt(HAND + HEAD.w / 2, HANDLE + HEAD.h);
+  const land = { x: (faceA.x + faceB.x) / 2, y: Math.max(faceA.y, faceB.y) + 1 };
+  drawAnvil(land.x, land.y, groundY);
+
+  const at = armFrame(shoulder, ang);
+  const poly = (pts: Array<{ x: number; y: number }>, fill: string, stroke = 'rgba(255,240,220,0.5)') => {
+    ctx.beginPath();
+    pts.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  };
+  ctx.save();
+  // Handle from the fist up to the head, then the head across its end.
+  const hand = HAND;
+  poly([at(hand - 1.5, 0), at(hand + 1.5, 0), at(hand + 1.5, HANDLE), at(hand - 1.5, HANDLE)], '#8d5a3b', 'rgba(0,0,0,0.45)');
+  poly([at(hand - HEAD.w / 2, HANDLE), at(hand + HEAD.w / 2, HANDLE), at(hand + HEAD.w / 2, HANDLE + HEAD.h), at(hand - HEAD.w / 2, HANDLE + HEAD.h)],
+    '#adb5bd', 'rgba(0,0,0,0.6)');
+  // The arm itself, in body colour, over the handle's end (the fist).
+  poly([at(-1, -ARM_W / 2), at(ARM_LEN, -ARM_W / 2), at(ARM_LEN, ARM_W / 2), at(-1, ARM_W / 2)], BODY_COLOR);
+  ctx.restore();
+
+  // A couple of sparks on impact.
+  if (!still && hitT >= 0 && hitT < 220) {
+    const k = hitT / 220;
+    ctx.save();
+    ctx.fillStyle = `rgba(255, 212, 59, ${1 - k})`;
+    for (const [dx, dy] of [[-1, -1], [1, -1.3], [-0.3, -1.6]]) {
+      ctx.fillRect(land.x + dx * (3 + k * 10), land.y + dy * (2 + k * 9), 2, 2);
+    }
+    ctx.restore();
+  }
+}
+
+/** A small anvil whose face is at `topY`, standing on `groundY`. */
+function drawAnvil(cx: number, topY: number, groundY: number): void {
+  ctx.save();
+  ctx.fillStyle = '#495057';
+  ctx.strokeStyle = 'rgba(255,240,220,0.35)';
+  ctx.lineWidth = 1;
+  const waist = Math.max(3, groundY - topY - 9);
+  ctx.beginPath();
+  ctx.moveTo(cx - 15, topY + 1);
+  ctx.lineTo(cx - 8, topY);
+  ctx.lineTo(cx + 9, topY);
+  ctx.lineTo(cx + 9, topY + 5);
+  ctx.lineTo(cx - 8, topY + 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  const rect = (rx: number, ry: number, rw: number, rh: number) => { ctx.fillRect(rx, ry, rw, rh); ctx.strokeRect(rx, ry, rw, rh); };
+  rect(cx - 3, topY + 5, 7, waist);
+  rect(cx - 7, topY + 5 + waist, 15, 4);
+  ctx.restore();
+}
+
+/** A quiet "…": one dot lit at a time, stepping slowly. */
+function drawDots(x: number, y: number, now: number, still: boolean): void {
+  const lit = still ? -1 : Math.floor(now / WORKING.dotStepMs) % 3;
+  ctx.save();
+  ctx.fillStyle = '#e9ecef';
+  for (let i = 0; i < 3; i++) {
+    ctx.globalAlpha = i === lit ? 0.75 : 0.3;
+    ctx.beginPath();
+    ctx.arc(x + (i - 1) * 7, y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** A faint "z" drifting up now and then while asleep (M4). */

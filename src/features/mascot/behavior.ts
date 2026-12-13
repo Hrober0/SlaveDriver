@@ -26,6 +26,30 @@ export const SLEEP = {
   zRiseMs: 3000,
 } as const;
 
+/**
+ * While an agent works, the mascot keeps its eyes on the work and shows it (Rule M9), in one of
+ * these styles (config.json `mascot.workingAnimation`):
+ * - gears:  two small gears above its head turning slowly (one turn per `gearTurnMs`);
+ * - hammer: it swings a hammer with its arm onto a tiny anvil now and then, at random gaps;
+ * - dots:   a quiet "…" whose dots light up one at a time.
+ */
+export const WORKING = {
+  look: { x: 0.35, y: 0.7 },
+  /** Eyes on the anvil while hammering. */
+  hammerLook: { x: -0.8, y: 0.6 },
+  gearTurnMs: 6000,
+  hammerGapMinMs: 1800,
+  hammerGapMaxMs: 3600,
+  /** Raise, smash, rest on the anvil, lift back. */
+  hammerRaiseMs: 260,
+  hammerSmashMs: 70,
+  hammerRestMs: 160,
+  hammerReturnMs: 420,
+  dotStepMs: 1400,
+} as const;
+
+export type WorkingAnimation = 'gears' | 'hammer' | 'dots' | 'none';
+
 /** One-shot reactions: short, then back to calm. (Rule M5.) */
 export const REACTION = {
   cheer: { hops: 1, hopMs: 420, height: 16 },
@@ -54,6 +78,8 @@ export interface MascotConfig {
   maxReminders: number;
   /** 'auto' follows the OS "reduce motion"/"show animations" setting. */
   reduceMotion: 'auto' | 'always' | 'never';
+  /** What it shows while an agent works: 'gears', 'hammer', 'dots' or 'none'. */
+  workingAnimation: WorkingAnimation;
 }
 
 export const MASCOT_DEFAULTS: MascotConfig = {
@@ -62,4 +88,5 @@ export const MASCOT_DEFAULTS: MascotConfig = {
   remindEveryMinutes: 5,
   maxReminders: 3,
   reduceMotion: 'auto',
+  workingAnimation: 'hammer',
 };

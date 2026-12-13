@@ -48,7 +48,12 @@ export interface CritterLook {
   shadow?: boolean;
   /** For dizzy eyes. */
   now?: number;
+  /** Leave out the left arm (the caller draws it, e.g. swinging a hammer). */
+  hideLeftArm?: boolean;
 }
+
+/** The left arm in sprite pixels: columns 0-1 of rows 3-4. */
+export const LEFT_ARM = { cols: 2, rowTop: 3, rows: 2 } as const;
 
 /** Draws the critter. Origin math: feet at y + CRITTER_H/2. */
 export function drawCritter(ctx: CanvasRenderingContext2D, o: CritterLook): void {
@@ -79,8 +84,10 @@ export function drawCritter(ctx: CanvasRenderingContext2D, o: CritterLook): void
   const body = o.flashWhite ? '#ffffff' : BODY_COLOR;
   const eyes = o.eyes ?? 'normal';
   const rows = [...SPRITE, ...LEGS[Math.abs(o.legFrame ?? 0) % 2]];
+  const armPixel = (x: number, y: number) =>
+    !!o.hideLeftArm && x < LEFT_ARM.cols && y >= LEFT_ARM.rowTop && y < LEFT_ARM.rowTop + LEFT_ARM.rows;
   const eachPixel = (fn: (x: number, y: number, ch: string) => void) =>
-    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.') fn(x, y, ch); }));
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch !== '.' && !armPixel(x, y)) fn(x, y, ch); }));
   // light outline for dark backgrounds
   ctx.fillStyle = 'rgba(255, 240, 220, 0.5)';
   eachPixel((x, y) => ctx.fillRect(x * PX - 1, y * PX - 1, PX + 2, PX + 2));

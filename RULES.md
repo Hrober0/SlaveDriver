@@ -19,7 +19,8 @@ Numbers live in [`src/features/mascot/behavior.ts`](src/features/mascot/behavior
   sometimes a double blink. A glance to the side every 25 to 70 s. Never a fixed interval.
 - **M4. It falls asleep.** After `sleepAfterSeconds` (default 90) with no agent news and no touch it
   sleeps: eyes closed, slower breathing, a faint "z" now and then. It never sleeps while an agent
-  waits for you. Hover, drag or agent news wake it.
+  works or waits for you; the countdown starts when the last one finished. Hover, drag or agent
+  news wake it.
 - **M5. Reactions are one-shot.** Agent news gets one short reaction (cheer: 1 hop, alarm: 2 small
   hops, a "!" for about a second), then calm. Ongoing state is shown with still badges (`?`, `✓`),
   not motion. While an agent waits, a reminder hop at most every `remindEveryMinutes` (default 5),
@@ -31,6 +32,11 @@ Numbers live in [`src/features/mascot/behavior.ts`](src/features/mascot/behavior
 - **M8. Respect reduced motion.** With the OS "reduce motion" / "show animations: off" setting (or
   `mascot.reduceMotion: "always"`) there is no breathing, glancing, hopping or swinging. Expressions
   (eyes, marks, badges) still change. "Show mascot" off hides it entirely (WCAG 2.2.2).
+- **M9. Working is shown quietly.** While an agent works, the mascot keeps its eyes on the work and
+  shows it with `mascot.workingAnimation`: `hammer` (default: its arm swings a hammer onto a tiny
+  anvil at random 1.8 to 3.6 s gaps; the only working style that briefly needs full frame rate),
+  `gears` (two small gears turning slowly, one turn per 6 s), `dots` (a quiet "…") or `none`.
+  Reduced motion: drawn still.
 
 ## N: Notifications (toasts)
 

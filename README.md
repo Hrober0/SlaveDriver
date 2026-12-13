@@ -51,6 +51,7 @@ The pixel critter now sits on your screen all the time (not only while the whip 
 
 - **Drag it** anywhere. It dangles from your cursor, kicks its legs, sweats when you go fast. Shake it hard and it gets dizzy. Let go mid-swing and it gets thrown, bouncing off the screen edges.
 - **Click it** for the command palette, opened right next to it. **Right-click** for a quick menu (agents that need you are listed first).
+- **It shows when agents work**: while any agent is busy it swings a little hammer onto an anvil now and then (or two slowly turning gears, or a quiet "…": `mascot.workingAnimation` in config.json). It only falls asleep 90 s after the last agent finished.
 - **Agents talk through it**: when an agent finishes or asks a question, it cheers or panics and gets a badge (`?` waiting, `✓` done), and a notification pops up next to it.
 - It remembers where you put it. Crack it with the whip and it still hops away.
 
