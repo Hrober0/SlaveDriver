@@ -1,0 +1,61 @@
+import type { Feature, FeatureContext } from '../../core/feature';
+import { PanelWindow } from '../../core/panel-window';
+import { USAGE_UPDATE, type UsageReport } from './protocol';
+import { PlanLimitsReader } from './plan-limits';
+import { UsageScanner } from './scanner';
+
+export interface UsageConfig {
+  /** Ask the Claude account for plan limits (reads Claude Code's login; see plan-limits.ts). */
+  planLimits: boolean;
+}
+
+/**
+ * Claude usage: plan limits in % as Claude Code's /usage shows them (from the Claude account, see
+ * plan-limits.ts for why that reads the Claude Code login), plus token counts on this computer from
+ * Claude Code's local transcripts: last 5 hours, today, last 7 days, by project and model.
+ */
+export const usageFeature: Feature = {
+  id: 'usage',
+  title: 'Token usage',
+  description: 'Plan limits (as in /usage) and Claude tokens used on this computer (5 h, today, 7 days).',
+  enabledByDefault: true,
+  configDefaults: { planLimits: true } satisfies UsageConfig,
+  activate(ctx) {
+    activateUsage(ctx);
+  },
+};
+
+function activateUsage(ctx: FeatureContext): void {
+  const scanner = new UsageScanner();
+  const planLimits = new PlanLimitsReader();
+  const cfg = () => ctx.config.section<UsageConfig>('usage');
+  const panel = new PanelWindow<UsageReport>({
+    id: 'usage',
+    width: 520,
+    maxHeight: 720,
+    placer: ctx.platform.windows,
+    locateCursor: ctx.locateCursor,
+  });
+  ctx.subscriptions.add(panel);
+  ctx.subscriptions.add(ctx.commands.register({
+    id: 'usage.show',
+    title: 'Show token usage',
+    detail: 'Plan limits, and Claude tokens used on this computer: last 5 hours, today, last 7 days',
+    keywords: ['usage', 'tokens', 'limits', 'cost', 'stats', 'claude'],
+    priority: 60,
+    run: async () => {
+      // Open right away with what is known, then refresh as the scan and the plan limits come in.
+      const wantLimits = cfg().planLimits;
+      let report: UsageReport = { ...scanner.snapshot(), limits: wantLimits ? undefined : { ok: false, reason: 'off' } };
+      panel.open(report, null);
+      const push = (r: Partial<UsageReport>) => {
+        report = { ...report, ...r };
+        panel.update(USAGE_UPDATE, report);
+      };
+      await Promise.all([
+        scanner.report().then((r) => push({ ...r, limits: report.limits })),
+        wantLimits ? planLimits.get().then((limits) => push({ limits })) : null,
+      ]);
+    },
+  }));
+}
