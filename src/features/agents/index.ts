@@ -79,6 +79,8 @@ class AgentsController {
     this.registry = new AgentRegistry(
       {
         changed: (list) => {
+          // Save at each change, so the list also survives a crash or a killed process.
+          ctx.state.set(AGENTS_STATE_KEY, list);
           ctx.bus.emit('agents:changed', list);
           ctx.bus.emit('commands:changed');
         },
@@ -99,7 +101,6 @@ class AgentsController {
     // of closed editor windows and old agents.
     this.registry.restore(ctx.state.get<AgentInfo[]>(AGENTS_STATE_KEY) ?? []);
     this.registry.sweep((pid) => ctx.platform.processes.alive(pid));
-    s.add(() => ctx.state.set(AGENTS_STATE_KEY, this.registry.list()));
     s.add(() => ctx.bus.emit('agents:changed', []));
     // Update "x min ago" at intervals. Remove agents whose editor window closed.
     const t = setInterval(() => ctx.bus.emit('agents:changed', this.registry.list()), 60_000);

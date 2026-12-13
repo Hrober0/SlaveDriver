@@ -14,7 +14,12 @@ export class AgentRegistry {
 
   /** Puts back agents saved before a restart of the app. Agents that are known already stay as they are. */
   restore(list: AgentInfo[]): void {
-    for (const a of list) if (a && typeof a.id === 'string' && !this.agents.has(a.id)) this.agents.set(a.id, a);
+    for (const a of list) {
+      if (!a || typeof a.id !== 'string' || this.agents.has(a.id)) continue;
+      // The "done" of an agent can come while the app does not run. A restored agent is not shown as
+      // working, so the mascot does not wait for it forever. Its next agent event sets the real status.
+      this.agents.set(a.id, a.status === 'working' ? { ...a, status: 'idle' } : a);
+    }
     if (list.length) this.changed();
   }
 
