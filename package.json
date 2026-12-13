@@ -7,17 +7,25 @@
     "build": "node scripts/build.mjs",
     "build:watch": "node scripts/build.mjs --watch",
     "typecheck": "tsc -p .",
-    "check": "npm run typecheck && npm run build",
+    "check": "npm run typecheck && npm run check:platform && npm run build",
     "start": "npm run build && node scripts/start.js",
-    "start:target": "npm run build && node scripts/start.js --show-target"
+    "start:area": "npm run build && node scripts/start.js --show-agent-area",
+    "check:platform": "node scripts/check-platform.mjs",
+    "dev": "node scripts/dev.mjs"
   },
   "license": "MIT",
   "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "electron": "^33.2.0",
     "esbuild": "^0.24.2",
     "typescript": "^5.9.3"
   },
   "dependencies": {
-    "dbus-next": "^0.10.2"
+    "@mantine/core": "^9.9.1",
+    "@mantine/hooks": "^9.9.1",
+    "dbus-next": "^0.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }
