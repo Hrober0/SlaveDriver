@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.svg" width="96" alt="The app icon: the mascot"></p>
+
 # SlaveDriver
 
 **A modular desktop companion for your AI coding agents.** It tells you what each agent does, in any number of editor windows. You see at once which agent works, which one finished and which one waits for your answer. One click brings you to that agent.
@@ -59,7 +61,7 @@ npm start                 # agent area outline hidden (default)
 npm run start:area        # agent area outline visible
 ```
 
-**Start with one click.** On Windows, double-click `SlaveDriver.bat`. For a desktop icon, right-click the file and select **Send to → Desktop (create shortcut)**. On Linux, run `chmod +x slavedriver.sh` one time. Then run `./slavedriver.sh` or double-click it. The first start installs the dependencies.
+**Start with one click.** On Windows, double-click `SlaveDriver.bat`. For a desktop icon, right-click the file and select **Send to → Desktop (create shortcut)**. To give the shortcut the app icon, right-click it, select **Properties → Change Icon…** and select `assets/icon.ico`. On Linux, run `chmod +x slavedriver.sh` one time. Then run `./slavedriver.sh` or double-click it. For a menu entry, use `assets/icon.png` as the `Icon=` of your `.desktop` file. The first start installs the dependencies.
 
 `npm start -- --show-agent-area` also shows the agent area outline. The tray menu can show or hide the outline while the app runs.
 
@@ -211,6 +213,7 @@ src/
   shared/      types and code for the main process and the renderer windows
   preload/     the preload script; it gives `overlayApi` and the generic `sd` bridge to the pages
 hooks/         adapters that the agent tools run (plain JS, no build)
+assets/        app icon (icon.svg, icon.png, icon.ico) and tray icon; `npm run icons` makes them from the mascot pixel art
 ```
 
 ### Platforms (Windows, Linux X11/Wayland, macOS)
