@@ -30,7 +30,7 @@ const MASCOT_MENU = [
 
 export const mascotFeature: Feature = {
   id: 'mascot',
-  title: 'Interactive mascot',
+  title: 'Mascot',
   description: 'Always-visible mascot: drag it around, click it for commands, it tells you when agents need you.',
   enabledByDefault: true,
   configDefaults: { ...MASCOT_DEFAULTS },

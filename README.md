@@ -24,7 +24,7 @@ The app is modular. Each feature is a separate module in `src/features/<id>/`. Y
 
 The palette, the tray menu and the shortcuts work the same for all features. The platform layer keeps all OS-specific code in one place, so the features work on Windows and Linux without changes.
 
-![A happy, well-motivated agent at work](happAgent.png)
+![A happy, well-motivated agent at work](docs/images/happy-agent.png)
 
 ## Results
 
