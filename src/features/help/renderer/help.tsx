@@ -1,4 +1,4 @@
-// Cheat sheet UI (React + Mantine, dark). Read-only: lists what exists, the palette runs it.
+// Cheat sheet UI (React + Mantine, dark). It is read-only: it lists the commands. The palette runs them.
 import '@mantine/core/styles.css';
 import {
   Box, Code, Group, Kbd, MantineProvider, Paper, ScrollArea, Table, Text, TextInput, createTheme,

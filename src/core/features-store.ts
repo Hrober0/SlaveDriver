@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import type { FeatureFlags } from '../shared/types';
 
-/** What features.json says about each feature (written into the file so it explains itself). */
+/** The data about one feature in features.json. The app writes it into the file, so that the file explains itself. */
 export interface FeatureEntry {
   id: string;
   title: string;
@@ -18,9 +18,9 @@ const README =
 type Raw = Record<string, unknown>;
 
 /**
- * features.json: which features are switched on. Kept apart from config.json so turning features
- * on and off is one small file (palette: "Features: switch on or off…"). Newly installed features
- * appear here with their default, so they work without any setup.
+ * features.json tells which features are on. It is separate from config.json, so feature on/off
+ * is in one small file (palette: "Features: switch on or off…"). A newly installed feature comes
+ * into this file with its default. Thus it works without setup.
  */
 export class FeaturesStore {
   private flags: FeatureFlags = {};
@@ -31,14 +31,14 @@ export class FeaturesStore {
     return this.flags;
   }
 
-  /** @param legacy flags from config.json `features` (before v4), used if this file is new. */
+  /** @param legacy the flags from config.json `features` (before v4). They are used if this file is new. */
   load(legacy?: FeatureFlags | null): FeatureFlags {
     let user: Raw | null = null;
     try {
       user = JSON.parse(fs.readFileSync(this.filePath, 'utf8'));
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-        // A half-typed edit: keep the last good state and do not overwrite the file.
+        // The edit is not complete. Keep the last good state. Do not overwrite the file.
         console.error('Bad features.json, keeping current features:', (e as Error).message);
         return this.flags;
       }
@@ -48,7 +48,7 @@ export class FeaturesStore {
     for (const f of this.features) flags[f.id] = typeof src[f.id] === 'boolean' ? (src[f.id] as boolean) : f.enabledByDefault;
     this.flags = flags;
 
-    // Write the file in a stable shape (keeps unknown ids, e.g. of a feature not built right now).
+    // Write the file in a stable shape. Unknown ids stay (example: a feature that is not in this build).
     const out: Raw = { _readme: README };
     for (const f of this.features) out[f.id] = flags[f.id];
     for (const [k, v] of Object.entries(user ?? {})) if (!(k in out) && !k.startsWith('_')) out[k] = v;
@@ -63,7 +63,7 @@ export class FeaturesStore {
     return flags;
   }
 
-  /** Calls back after the file was saved (by the user or anyone). */
+  /** Calls `onChange` after someone (the user or another program) saved the file. */
   watch(onChange: () => void): () => void {
     const fn = () => onChange();
     fs.watchFile(this.filePath, { interval: 500 }, fn);

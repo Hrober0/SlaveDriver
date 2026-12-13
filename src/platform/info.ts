@@ -1,8 +1,9 @@
-// What we are running on. The only place that reads process.platform and desktop env variables;
-// everything else asks the Platform services (src/platform/index.ts).
+// This file detects the system that the app runs on. It is the only place that reads
+// process.platform and the desktop environment variables. All other code asks the Platform
+// services (src/platform/index.ts).
 
 export type OsKind = 'windows' | 'linux' | 'mac' | 'other';
-/** Windowing system. On Linux Electron normally runs through XWayland under a Wayland session. */
+/** Windowing system. On Linux, Electron usually runs through XWayland in a Wayland session. */
 export type DisplayServer = 'win32' | 'quartz' | 'x11' | 'wayland' | 'unknown';
 export type Desktop = 'kde' | 'gnome' | 'other' | 'none';
 

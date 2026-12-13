@@ -1,5 +1,5 @@
-// Composition root: builds the core services, starts the enabled features and handles the Electron
-// app lifecycle. Features live in src/features/<id>/ and only meet through the services below.
+// Composition root. This file builds the core services, starts the features that are on and handles
+// the Electron app lifecycle. Features are in src/features/<id>/. They talk only through the services below.
 import { FeaturesStore } from '../core/features-store';
 import { app } from 'electron';
 import type { AgentInfo } from '../shared/agent-protocol';
@@ -21,14 +21,14 @@ import { createPlatform, prepareApp } from '../platform';
 import { detectPlatform } from '../platform/info';
 import { appCommands } from './app-commands';
 
-// OS-specific switches must be set before the app is ready.
+// The app must set the OS-specific switches before it is ready.
 const platformInfo = detectPlatform();
 prepareApp(platformInfo);
 
-// Bundled to dist/main.js; words.json and hooks/ sit in the project root.
+// This file is bundled to dist/main.js. words.json and hooks/ are in the project root.
 const ROOT = path.join(__dirname, '..');
 
-/** Tray tooltip, e.g. "SlaveDriver: 2 working, 1 waiting for you, 1 done". */
+/** The tray tooltip. Example: "SlaveDriver: 2 working, 1 waiting for you, 1 done". */
 function agentSummary(list: AgentInfo[]): string {
   const n = (s: AgentInfo['status']) => list.filter((a) => a.status === s).length;
   const parts = [
@@ -39,7 +39,7 @@ function agentSummary(list: AgentInfo[]): string {
   return `SlaveDriver: ${parts.length ? parts.join(', ') : list.length ? 'agents idle' : 'no agents'}`;
 }
 
-/** `--command=<id>` on a second launch runs that command (handy for desktop-environment shortcuts). */
+/** `--command=<id>` on a second launch runs that command. This is useful for shortcuts of the desktop environment. */
 const commandArg = (argv: string[]): string | undefined =>
   argv.find((a) => a.startsWith('--command='))?.slice('--command='.length);
 
@@ -66,12 +66,12 @@ function run(): void {
       bus.emit('commands:changed');
     },
   );
-  // Palette sections: agent windows first, then one per feature (in FEATURES order), app last.
+  // Palette sections: agent windows first, then one section for each feature (in FEATURES order), app last.
   commands.defineGroup({ id: AGENT_WINDOWS_GROUP, title: 'Agent windows', order: 0 });
   FEATURES.forEach((f, i) => commands.defineGroup({ id: f.id, title: f.title, order: 10 + i }));
   commands.defineGroup({ id: DEFAULT_GROUP, title: 'App', order: 1000 });
 
-  // Write every feature's settings into config.json so they are easy to find.
+  // Write the settings of each feature into config.json. Then the user can find them easily.
   for (const f of FEATURES) if (f.configDefaults) config.defineSection(f.id, f.configDefaults);
 
   let tray: AppTray | null = null;
@@ -88,9 +88,9 @@ function run(): void {
   app.on('second-instance', (_e, argv) => {
     const id = commandArg(argv) ?? (argv.includes('--select-target') ? 'area.select' : null);
     if (id) commands.run(id);
-    // A bare second launch (double-clicked launcher, a dev restart racing the old instance) used to
-    // draw the whip. It only says the app is already running now; use --command=<id> for actions.
-    else bus.emit('notify', { title: 'SlaveDriver is already running', text: 'Ctrl+Alt+Space opens the commands.' });
+    // A second start without --command does nothing visible. Before, it drew the whip, and a toast
+    // made it noisy: a dev watcher can start the app on each build. Use --command=<id> for actions.
+    else console.log('Second start without --command: ignored.');
   });
 
   app.whenReady().then(() => {
@@ -108,18 +108,18 @@ function run(): void {
     };
     commands.register(...appCommands(services, features, featureFlags.filePath, reload));
     words.watch(() => bus.emit('config:changed'));
-    // Saving features.json switches features on/off right away.
+    // A save of features.json switches features on or off immediately.
     featureFlags.watch(() => {
       featureFlags.load();
       features.sync();
     });
-    // Without toasts, notices become system notifications.
+    // When the toasts feature is off, messages go to system notifications (RULES.md N6).
     bus.on('notify', (n) => {
       if (!features.isActive('toasts')) platform.notifier.show({ title: n.title, body: n.text });
     });
 
     console.log(platform.describe().join('\n'));
-    // Linux transparency is more reliable when the windows are created slightly after ready.
+    // On Linux, transparency is more reliable when the app makes the windows a short time after ready.
     setTimeout(() => {
       tray = new AppTray(commands);
       bus.on('commands:changed', () => tray?.render());
@@ -135,7 +135,7 @@ function run(): void {
     }, platform.windows.startupDelayMs);
   });
 
-  // Tear features down and stop platform helpers (KWin cursor script) before exiting.
+  // Before exit, dispose the features and stop the helpers of the platform layer (KWin cursor script).
   let cleanedUp = false;
   app.on('will-quit', (e) => {
     shortcuts.dispose();
@@ -145,16 +145,16 @@ function run(): void {
     features.dispose();
     state.flush();
     tray?.dispose();
-    // Cleanup is done: exit directly (a second app.quit() can be swallowed while windows are still loading).
+    // Cleanup is complete. Exit directly: a second app.quit() can get lost while windows still load.
     platform.stop().finally(() => app.exit(0));
   });
   for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => app.quit());
-  // The app lives in the tray. Having any listener here stops Electron from quitting when the last
-  // window closes.
+  // The app lives in the tray. A listener here stops Electron from quitting when the last window
+  // closes.
   app.on('window-all-closed', () => {});
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
-// "Quit" with nothing running (e.g. npm run dev making sure no old app is left): just exit.
+// "Quit" when no app runs (example: npm run dev makes sure that no old app is left): only exit.
 else if (commandArg(process.argv) === 'app.quit') app.exit(0);
 else run();

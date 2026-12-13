@@ -7,7 +7,7 @@ import { createFeatureWindow } from './feature-window';
 import { onIpc } from './ipc';
 
 export interface PanelOptions {
-  /** Channel namespace and page name: `sd:<id>:...`, `<id>.html`. */
+  /** The prefix of the IPC channels and the page name: `sd:<id>:...`, `<id>.html`. */
   id: string;
   width: number;
   maxHeight: number;
@@ -20,8 +20,9 @@ const CLEAR_TIMEOUT_MS = 200;
 const BLUR_GRACE_MS = 150;
 
 /**
- * A focusable popup panel (palette, usage, ...) that opens and closes without flashing; see
- * src/shared/panel.ts for the protocol. Closes when it loses focus or the page asks (Esc).
+ * A panel: a popup window that can get focus (palette, usage panel, ...). It opens and closes
+ * without flashes (RULES.md U2). src/shared/panel.ts has the protocol. The panel closes when it
+ * loses focus or when the page asks (Esc).
  */
 export class PanelWindow<T> implements Disposable {
   readonly ch: PanelChannels;
@@ -62,7 +63,7 @@ export class PanelWindow<T> implements Disposable {
     return this.state === 'open';
   }
 
-  /** Opens with `payload` next to `near` (or centered on the cursor's display). */
+  /** Opens with `payload` next to `near` (or in the center of the display of the cursor). */
   open(payload: T, near: Rect | null = null): void {
     this.place(near);
     const win = this.ensureWindow();
@@ -74,15 +75,15 @@ export class PanelWindow<T> implements Disposable {
     this.reveal(payload);
   }
 
-  /** Opens, or closes if it is already open (shortcut pressed twice). */
+  /** Opens the panel. If it is already open, closes it (shortcut pressed two times). */
   toggle(payload: T, near: Rect | null = null): void {
     if (this.state === 'open' && Date.now() - this.openedAt > 200) void this.close();
     else this.open(payload, near);
   }
 
   /**
-   * Fresher data for an open panel: replaces the payload if the page has not loaded yet (a message
-   * sent now would be lost), else sends it on `channel`. Does nothing once closed.
+   * Gives newer data to an open panel. If the page is not loaded, this replaces the payload (a
+   * message sent now would be lost). Else, this sends the data on `channel`. After close, this does nothing.
    */
   update(channel: string, payload: T): void {
     if (this.pending !== null) this.pending = payload;
@@ -93,7 +94,7 @@ export class PanelWindow<T> implements Disposable {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(channel, payload);
   }
 
-  /** Clears the page, then hides the window. Resolves once hidden. */
+  /** Clears the page. Then hides the window. The promise resolves when the window is hidden. */
   close(): Promise<void> {
     const win = this.win;
     if (!win || win.isDestroyed() || this.state === 'hidden') return Promise.resolve();
@@ -121,8 +122,8 @@ export class PanelWindow<T> implements Disposable {
     this.clearTimer = null;
     this.state = 'open';
     this.openedAt = Date.now();
-    // The window's last frame is empty (see close), so showing it first is invisible; the content
-    // fades in once laid out and sized.
+    // The last frame of the window is empty (see close). Thus the show is not visible. The content
+    // fades in after its layout and size are complete.
     win.setBounds(this.bounds);
     win.show();
     win.focus();
@@ -173,7 +174,7 @@ export class PanelWindow<T> implements Disposable {
     const wa = screen.getDisplayNearestPoint(anchor).workArea;
     let x: number, y: number;
     if (near) {
-      // Beside the anchor (the mascot), on whichever side has room; top aligned with it.
+      // Next to the anchor (the mascot), on the side that has space. The top aligns with the anchor.
       const right = near.x + near.width + GAP;
       x = right + width <= wa.x + wa.width ? right : near.x - GAP - width;
       y = near.y - 40;

@@ -5,14 +5,15 @@ import { PlanLimitsReader } from './plan-limits';
 import { UsageScanner } from './scanner';
 
 export interface UsageConfig {
-  /** Ask the Claude account for plan limits (reads Claude Code's login; see plan-limits.ts). */
+  /** Get the plan limits from the Claude account. This reads the Claude Code login (see plan-limits.ts). */
   planLimits: boolean;
 }
 
 /**
- * Claude usage: plan limits in % as Claude Code's /usage shows them (from the Claude account, see
- * plan-limits.ts for why that reads the Claude Code login), plus token counts on this computer from
- * Claude Code's local transcripts: last 5 hours, today, last 7 days, by project and model.
+ * Claude usage. It shows the plan limits in %, as /usage of Claude Code shows them. The plan limits
+ * come from the Claude account (plan-limits.ts tells why this reads the Claude Code login). It also
+ * shows the token usage on this computer from the local transcripts: last 5 hours, today, last
+ * 7 days, by project and by model.
  */
 export const usageFeature: Feature = {
   id: 'usage',
@@ -44,7 +45,7 @@ function activateUsage(ctx: FeatureContext): void {
     keywords: ['usage', 'tokens', 'limits', 'cost', 'stats', 'claude'],
     priority: 60,
     run: async () => {
-      // Open right away with what is known, then refresh as the scan and the plan limits come in.
+      // Open immediately with the known data. Update the panel when the scan and the plan limits arrive.
       const wantLimits = cfg().planLimits;
       let report: UsageReport = { ...scanner.snapshot(), limits: wantLimits ? undefined : { ok: false, reason: 'off' } };
       panel.open(report, null);

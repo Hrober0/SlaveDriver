@@ -4,25 +4,26 @@ import type { WhipConfig } from '../../../../shared/types';
 export const PHYSICS_HZ = 240;           // fixed physics rate
 export const PHYSICS_DT = 1 / PHYSICS_HZ;
 
-const MAX_BACKLOG_S = 0.05;              // never simulate more than this per frame (after a stall)
-const TELEPORT_PX = 600;                 // cursor jumps further than this (display change) reset the rope
+const MAX_BACKLOG_S = 0.05;              // maximum simulated time per frame (after a stall)
+const TELEPORT_PX = 600;                 // a longer cursor jump (display change) resets the rope
 const REST_DIR: Point = { x: 0.35, y: -0.94 };
 
-// Hand: follows the cursor through a critically damped spring instead of jumping to each sample.
-// Cursor samples arrive in uneven bursts (timer + IPC jitter, frame drops); fed straight in, every
-// burst kicked the handle and the lash turned that into fake cracks. ~11 ms of lag smooths it out.
+// Hand: the hand follows the cursor through a critically damped spring. It does not jump to each sample.
+// Cursor samples arrive in uneven bursts (timer and IPC jitter, frame drops). Without the spring,
+// each burst pushed the handle, and the lash changed that push into a false crack. A lag of
+// about 11 ms makes the motion smooth.
 const HAND_OMEGA = 90;                   // rad/s
-const HAND_MAX_SPEED = 7000;             // px/s; a stalled frame catches up over a few frames
-// A lash point can't outrun this (px/s). Real whips peak around 10-20x hand speed; past this the
-// solver was only amplifying its own corrections ("exploding" tips after a sudden stop).
+const HAND_MAX_SPEED = 7000;             // px/s; after a stalled frame, the hand catches up over a few frames
+// Maximum speed of a lash point (px/s). Real whips peak at about 10-20x hand speed. Above this
+// value, the solver only amplified its own corrections ("exploding" tips after a sudden stop).
 const MAX_POINT_SPEED = 9000;
 
-// Intent: a crack needs a flick, i.e. the hand reversing direction (out and back) quickly.
-// Moving the cursor somewhere and stopping is not a flick, however fast it was.
-const FLICK_MIN_HAND_SPEED = 450;        // px/s; slower motion doesn't count as either direction
-const FLICK_TURN_COS = -0.35;            // directions at least ~110 degrees apart
-const FLICK_LOOKBACK_S = 0.3;            // the two directions within this time
-const FLICK_HOLD_S = 0.3;                // the lash may crack this long after the turn
+// Intent: a crack needs a flick (the hand changes direction quickly, out and back).
+// A cursor move with a stop is not a flick, also when the move is very fast.
+const FLICK_MIN_HAND_SPEED = 450;        // px/s; slower motion does not count as a direction
+const FLICK_TURN_COS = -0.35;            // the two directions are at least ~110 degrees apart
+const FLICK_LOOKBACK_S = 0.3;            // the two directions occur within this time
+const FLICK_HOLD_S = 0.3;                // a crack can occur until this time after the turn
 const DIR_SAMPLE_S = 0.02;
 
 export interface RopePoint extends Point {
@@ -32,20 +33,21 @@ export interface RopePoint extends Point {
 }
 
 /**
- * Called after every physics step with the tip, its speed in px/s (averaged over two steps, so one
- * solver hiccup is not a crack) and whether the hand just flicked (see FLICK_*).
+ * Called after each physics step. Arguments: the tip, the tip speed in px/s, and the flick state.
+ * The speed is the average of two steps, so one solver error does not cause a crack.
+ * `flick` is true if a flick just occurred (see FLICK_*).
  */
 export type TipListener = (tip: RopePoint, speed: number, flick: boolean) => void;
 
 /**
- * Verlet-simulated whip: a rigid handle held at the cursor plus a tapered, stiff-to-floppy lash.
- * Pure simulation; drawing and hit handling live elsewhere.
+ * Verlet simulation of the whip: a rigid handle at the cursor and a tapered lash. The lash is stiff
+ * near the handle and soft at the tip. This class only simulates. Other modules draw the whip and find hits.
  */
 export class WhipRope {
   private pts: RopePoint[] = [];
   private hand: Point | null = null;     // smoothed hand position
   private handVel: Point = { x: 0, y: 0 };
-  private cursor: Point | null = null;   // latest cursor
+  private cursor: Point | null = null;   // last cursor position
   private handleDir: Point = { ...REST_DIR };
   private acc = 0;
   private time = 0;                      // simulated seconds
@@ -71,13 +73,13 @@ export class WhipRope {
   }
 
   moveTo(p: Point): void {
-    // Display jump: teleport the whip instead of slinging it across the screen.
+    // Display jump: move the whip to the new position at once. Do not swing it across the screen.
     if (this.cursor && this.hand && distance(p, this.cursor) > TELEPORT_PX) this.pts = [];
     this.cursor = p;
     if (!this.pts.length) this.init(p);
   }
 
-  /** Advances the simulation by `frameMs` in fixed steps, sweeping the hand toward the cursor. */
+  /** Advances the simulation by `frameMs` in fixed steps. Each step moves the hand toward the cursor. */
   simulate(frameMs: number, onTip: TipListener): void {
     const cursor = this.cursor;
     if (!cursor || !this.pts.length || !this.hand) return;
@@ -98,7 +100,7 @@ export class WhipRope {
     }
   }
 
-  /** Critically damped spring toward the cursor (semi-implicit Euler), speed-capped. */
+  /** Moves the hand toward the cursor with a critically damped spring (semi-implicit Euler). The speed has a limit. */
   private followCursor(cursor: Point): void {
     const h = this.hand!, v = this.handVel, w = HAND_OMEGA;
     v.x += (w * w * (cursor.x - h.x) - 2 * w * v.x) * PHYSICS_DT;
@@ -109,7 +111,7 @@ export class WhipRope {
     h.y += v.y * PHYSICS_DT;
   }
 
-  /** Notes when the hand reverses direction quickly: that is what a crack needs. */
+  /** Records the time of each flick (the hand changes direction quickly). A crack needs a flick. */
   private trackIntent(): void {
     const now = this.time;
     if (now - this.lastDirAt < DIR_SAMPLE_S) return;
@@ -148,7 +150,7 @@ export class WhipRope {
     this.applyLengthConstraints(w);
   }
 
-  /** The handle tilts in the direction the hand moves, then springs back to upright-ish. */
+  /** Tilts the handle in the direction of the hand motion. The handle then springs back to almost upright. */
   private tiltWrist(handVel: Point): void {
     const d = this.handleDir;
     let tx = REST_DIR.x + handVel.x * 0.0009;
@@ -161,7 +163,7 @@ export class WhipRope {
     d.x /= hl; d.y /= hl;
   }
 
-  /** Handle points are kinematic (rigid stick held by the hand). */
+  /** Moves the handle points kinematically. The handle is a rigid stick in the hand. */
   private moveHandle(handPos: Point, w: WhipConfig): void {
     for (let i = 0; i <= w.handleSegments; i++) {
       const p = this.pts[i];
@@ -171,7 +173,7 @@ export class WhipRope {
     }
   }
 
-  /** Verlet integrate the lash with linear damping + quadratic air drag. */
+  /** Integrates the lash (Verlet) with linear damping and quadratic air drag. */
   private integrate(w: WhipConfig): void {
     const g = w.gravity * PHYSICS_DT * PHYSICS_DT;
     const maxStep = MAX_POINT_SPEED * PHYSICS_DT;
@@ -189,15 +191,15 @@ export class WhipRope {
   }
 
   /**
-   * Bending stiffness, tapered: stiff near the handle, floppy at the tip. This is what makes the
-   * loop roll down the lash and accelerate into a crack instead of flopping like a noodle.
+   * Applies a tapered bending stiffness: stiff near the handle, soft at the tip. Because of this taper,
+   * the loop rolls along the lash and accelerates into a crack. Without it, the lash only hangs loosely.
    */
   private applyStiffness(w: WhipConfig): void {
     const pts = this.pts;
     const H = w.handleSegments;
     const n = pts.length;
     {
-      // The first lash segment wants to continue the handle's direction.
+      // The first lash segment tries to continue the direction of the handle.
       const a = pts[H - 1], b = pts[H], c = pts[H + 1];
       const s = w.stiffness * 1.5;
       c.x += (2 * b.x - a.x - c.x) * s;
@@ -215,7 +217,7 @@ export class WhipRope {
     }
   }
 
-  /** Length constraints. Thick base is heavy, thin tip is light (taper => tip speed amplification). */
+  /** Applies the length constraints. The thick base is heavy and the thin tip is light. This taper amplifies the tip speed. */
   private applyLengthConstraints(w: WhipConfig): void {
     const pts = this.pts;
     const H = w.handleSegments;

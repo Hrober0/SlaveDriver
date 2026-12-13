@@ -1,6 +1,6 @@
-// Token usage as the usage panel shows it. The panel is a PanelWindow with id 'usage'.
+// Token usage as the usage panel shows it. The usage panel is a PanelWindow with id 'usage'.
 
-/** main -> window: fresher numbers while the panel is open (no re-open, no fade). */
+/** main -> window: newer numbers while the panel is open (no new open, no fade). */
 export const USAGE_UPDATE = 'sd:usage:update';
 
 export interface TokenCounts {
@@ -8,39 +8,39 @@ export interface TokenCounts {
   output: number;
   cacheWrite: number;
   cacheRead: number;
-  /** Requests (assistant messages) counted. */
+  /** Number of counted requests (assistant messages). */
   requests: number;
 }
 
 export interface UsageWindow {
   label: string;
-  /** Rolling window start (ms since epoch). */
+  /** Start of the rolling time window (ms since the epoch). */
   since: number;
   totals: TokenCounts;
-  /** Biggest first. */
+  /** Largest first. */
   projects: Array<{ name: string; tokens: number }>;
   models: Array<{ name: string; tokens: number }>;
 }
 
 export interface UsageReport {
   windows: UsageWindow[];
-  /** Files read, for the footer. */
+  /** Number of files read. The footer shows it. */
   files: number;
   scannedAt: number;
-  /** Still reading transcripts (first open can take a moment). */
+  /** True while the scanner reads transcripts. The first open can take some time. */
   partial: boolean;
   source: string;
-  /** Plan limits from the Claude account (see plan-limits.ts); undefined while loading. */
+  /** Plan limits from the Claude account (see plan-limits.ts). Undefined while they load. */
   limits?: PlanLimits;
 }
 
 export interface PlanLimit {
-  /** e.g. 'five_hour', 'seven_day', 'seven_day_opus'. */
+  /** For example 'five_hour', 'seven_day', 'seven_day_opus'. */
   key: string;
   label: string;
   /** 0..100. */
   percent: number;
-  /** ms since epoch, if known. */
+  /** Time in ms since the epoch, if known. */
   resetsAt?: number;
 }
 

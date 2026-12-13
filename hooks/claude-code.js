@@ -1,23 +1,24 @@
 #!/usr/bin/env node
-// Claude Code -> SlaveDriver adapter. Claude Code runs this as a hook (installed from the palette:
-// "Connect Claude Code") with the hook payload on stdin. It maps the payload onto the SlaveDriver
-// Agent Event Protocol (src/shared/agent-protocol.ts; keep the two in step) and POSTs it to the
-// running app. It never blocks or fails the agent: any problem (app not running, timeout) is ignored.
+// The adapter for Claude Code. Claude Code runs this script as a hook, with the hook data on stdin.
+// The palette command "Connect Claude Code" installs the hook. The adapter turns the hook data into
+// an agent event (src/shared/agent-protocol.ts; keep the two files in agreement). It POSTs the agent
+// event to the agent bus of the running app. It never blocks the agent and never makes it fail
+// (RULES.md A1). It ignores all problems (app not running, timeout).
 'use strict';
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
 const path = require('path');
 
-// The app may look up this process's ancestry (about a second on Windows) before it answers, once
-// per session. The hook runs async, so waiting does not slow Claude Code down.
+// Before it answers, the app can look up the parent processes of this process (about 1 s on Windows).
+// It does this one time per session. The hook runs async, so the wait does not slow Claude Code.
 const TIMEOUT_MS = 6000;
 const busFile = process.env.SLAVEDRIVER_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
 
 const done = () => process.exit(0);
 setTimeout(done, TIMEOUT_MS * 2).unref();
 
-/** Collapses whitespace, strips simple markdown and cuts to `max` chars. */
+/** Collapses whitespace, removes simple markdown and cuts the text to `max` characters. */
 function excerpt(text, max) {
   if (typeof text !== 'string') return undefined;
   const t = text.replace(/```[\s\S]*?```/g, ' ').replace(/[#*_`>]+/g, '').replace(/\s+/g, ' ').trim();
@@ -25,7 +26,7 @@ function excerpt(text, max) {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
-/** Which editor this session runs in, so the app knows which window to bring forward. */
+/** Gives the editor that this session runs in. Then the app knows which editor window to bring to the front. */
 function hostApp() {
   const e = process.env;
   const hints = `${e.VSCODE_GIT_ASKPASS_NODE || ''} ${e.VSCODE_CWD || ''} ${e.TERM_PROGRAM_VERSION || ''}`.toLowerCase();
@@ -38,7 +39,7 @@ function hostApp() {
   return 'vscode';
 }
 
-/** Claude Code hook payload -> protocol event, or null to stay quiet. */
+/** Turns Claude Code hook data into an agent event. Returns null when there is nothing to send. */
 function toEvent(h) {
   const base = { v: 1, source: 'claude-code', sessionId: h.session_id };
   switch (h.hook_event_name) {
@@ -97,7 +98,7 @@ process.stdin.on('end', () => {
     const project = process.env.CLAUDE_PROJECT_DIR || hook.cwd;
     event.project = project;
     event.host = { app: hostApp() };
-    // VS Code's main process; the app finds this session's own window (extension host) below it.
+    // The main process of VS Code. Below it, the app finds the window process (extension host) of this session.
     const editorPid = Number(process.env.VSCODE_PID);
     if (event.host.app !== 'terminal' && Number.isInteger(editorPid) && editorPid > 0) event.host.pid = editorPid;
     event.pid = process.pid;
@@ -106,7 +107,7 @@ process.stdin.on('end', () => {
     try {
       bus = JSON.parse(fs.readFileSync(busFile, 'utf8'));
     } catch {
-      return done();   // SlaveDriver is not running
+      return done();   // the app does not run
     }
     post(bus, event);
   } catch {

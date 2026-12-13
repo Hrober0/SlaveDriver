@@ -1,7 +1,7 @@
 import { midpoint, type Point } from '../../../../shared/geometry';
 import type { WhipConfig } from '../../../../shared/types';
 
-const OUTLINE = 'rgba(255, 240, 220, 0.55)'; // reads on both dark and light themes
+const OUTLINE = 'rgba(255, 240, 220, 0.55)'; // visible on dark and light themes
 
 function line(ctx: CanvasRenderingContext2D, a: Point, b: Point): void {
   ctx.beginPath();
@@ -23,7 +23,7 @@ export function drawWhip(ctx: CanvasRenderingContext2D, pts: readonly Point[], w
   ctx.restore();
 }
 
-/** Smooth tapered lash through the segment midpoints. `color(t)` with t = 0 at handle, 1 at tip. */
+/** Draws a smooth tapered lash through the segment midpoints. `color(t)`: t = 0 at the handle, 1 at the tip. */
 function drawLash(
   ctx: CanvasRenderingContext2D, pts: readonly Point[], H: number, extra: number, color: (t: number) => string,
 ): void {
@@ -45,7 +45,7 @@ function drawLash(
   line(ctx, midpoint(pts[n - 2], pts[n - 1]), pts[n - 1]);
 }
 
-/** Frayed tip. */
+/** Draws the frayed end of the tip. */
 function drawCracker(ctx: CanvasRenderingContext2D, pts: readonly Point[]): void {
   const n = pts.length;
   const tip = pts[n - 1], pre = pts[n - 2];

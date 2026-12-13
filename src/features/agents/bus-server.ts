@@ -7,23 +7,23 @@ import { AGENT_PROTOCOL_VERSION, parseAgentEvent, type AgentEvent, type AgentInf
 
 const MAX_BODY = 64 * 1024;
 
-/** Where agents' hooks look up the port and token. Same path on every OS, no app paths needed. */
-/** Longest the sender is kept waiting for an event to be handled (its hook allows 6 s). */
+/** The file where the hooks of agents look up the port and the token. The path is the same on every OS. It needs no app paths. */
+/** Maximum time that the sender waits while the app handles an agent event. The hook of the sender allows 6 s. */
 const EVENT_WAIT_MS = 4000;
 
 export const discoveryFile = (): string =>
   process.env.SLAVEDRIVER_BUS_FILE || path.join(os.homedir(), '.slavedriver', 'agent-bus.json');
 
 export interface BusHandlers {
-  /** May take a moment (process lookups); the sender waits for it, up to EVENT_WAIT_MS. */
+  /** Can take some time (process lookups). The sender waits for it, up to EVENT_WAIT_MS. */
   event(e: AgentEvent): void | Promise<void>;
   agents(): AgentInfo[];
 }
 
 /**
- * The local agent event bus: HTTP on 127.0.0.1 only, bearer token required for everything but
- * /v1/health. No CORS headers, so web pages in a browser can't read or (with the custom header)
- * even send to it.
+ * The agent bus. It uses HTTP on 127.0.0.1 only. Every request except /v1/health needs the bearer
+ * token. The agent bus sends no CORS headers, so web pages in a browser cannot read from it. Because
+ * of the custom header, web pages also cannot send to it.
  */
 export class AgentBusServer {
   private server: http.Server | null = null;
@@ -51,11 +51,11 @@ export class AgentBusServer {
   stop(): void {
     this.server?.close();
     this.server = null;
-    // Only remove the discovery file if it is still ours.
+    // Remove the discovery file only if this app process still owns it.
     try {
       const f = discoveryFile();
       if (JSON.parse(fs.readFileSync(f, 'utf8')).pid === process.pid) fs.unlinkSync(f);
-    } catch { /* already gone */ }
+    } catch { /* file does not exist */ }
   }
 
   private writeDiscovery(): void {
@@ -92,7 +92,7 @@ export class AgentBusServer {
       let event: AgentEvent | null = null;
       try {
         event = parseAgentEvent(JSON.parse(Buffer.concat(chunks).toString('utf8')));
-      } catch { /* fall through */ }
+      } catch { /* continue with event = null */ }
       if (!event) return reply(400, { error: 'invalid event' });
       try {
         await Promise.race([this.handlers.event(event), new Promise((r) => setTimeout(r, EVENT_WAIT_MS))]);

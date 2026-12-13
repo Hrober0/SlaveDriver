@@ -2,29 +2,29 @@ import type { CommandView, GroupView } from '../shared/commands';
 import type { Disposable } from './disposable';
 
 /**
- * A command: the single unit of "do something". The palette, tray, mascot menu and global
- * shortcuts all just run commands by id, so a feature only has to register its actions once.
+ * A command is one action with an id. The palette, the tray menu, the mascot menu and the
+ * shortcuts run commands by id. Thus a feature registers each action only one time.
  */
 export interface Command {
-  /** Dotted, namespaced by feature: 'whip.toggle', 'agents.markAllRead'. Shortcuts bind to this. */
+  /** The id starts with the feature id and a dot: 'whip.toggle', 'agents.markAllRead'. Shortcuts bind to this id. */
   id: string;
   title: string | (() => string);
-  /** Palette section. Commands registered by a feature land in that feature's group by default. */
+  /** The palette section. By default, a command that a feature registers goes into the group of that feature. */
   group?: string;
   detail?: string | (() => string | undefined);
   keywords?: string[];
-  /** Makes it a toggle, shown with a switch on the right. */
+  /** This makes the command a toggle. The palette shows a switch on the right. */
   checked?: () => boolean;
-  /** Lets the user remove this entry from lists (an × button), e.g. a finished agent. */
+  /** This lets the user remove the entry from lists with an × button. Example: a finished agent. */
   dismiss?: () => void;
-  /** Hidden commands can still be bound to shortcuts and run, but are not listed. */
+  /** A hidden command is not listed. Shortcuts can still bind to it and run it. */
   visible?: () => boolean;
   badge?: () => CommandView['badge'] | undefined;
   priority?: number;
   run(args?: unknown): void | Promise<void>;
 }
 
-/** Produces commands on demand (e.g. one "jump to" entry per running agent). */
+/** A command provider makes commands when they are needed. Example: one "jump to" entry for each running agent. */
 export type CommandProvider = () => Command[];
 
 export interface GroupDef {
@@ -33,7 +33,7 @@ export interface GroupDef {
   order: number;
 }
 
-/** Commands without a group end up here. */
+/** Commands without a group go into this group. */
 export const DEFAULT_GROUP = 'app';
 
 export class CommandRegistry {
@@ -41,14 +41,14 @@ export class CommandRegistry {
   private providers = new Set<CommandProvider>();
   private groups = new Map<string, GroupDef>();
 
-  /** @param shortcutFor the accelerator currently bound to a command id. */
+  /** @param shortcutFor gives the accelerator that is bound to a command id now. */
   constructor(private readonly shortcutFor: (id: string) => string | undefined) {}
 
   defineGroup(g: GroupDef): void {
     this.groups.set(g.id, g);
   }
 
-  /** A view of this registry whose `register` puts commands into `group` unless they name one. */
+  /** Gives a view of this registry. Its `register` puts commands into `group` if they do not name a group. */
   scoped(group: string): CommandRegistry {
     const scoped = Object.create(this) as CommandRegistry;
     scoped.register = (...cmds: Command[]) => this.register(...cmds.map((c) => ({ ...c, group: c.group ?? group })));
@@ -94,7 +94,7 @@ export class CommandRegistry {
     return true;
   }
 
-  /** Runs a command; unknown ids and failures are logged, never thrown. */
+  /** Runs a command. Unknown ids and failures go to the log. This method never throws. */
   run(id: string, args?: unknown): boolean {
     const c = this.get(id);
     if (!c) {
@@ -111,8 +111,9 @@ export class CommandRegistry {
   }
 
   /**
-   * Every visible command, static and dynamic, ready to cross IPC. `withHidden` also lists hidden
-   * commands that have a shortcut (e.g. "Open command palette"), for the cheat sheet.
+   * Gives every visible command, static and dynamic, in a form that can go through IPC.
+   * `withHidden` also lists the hidden commands that have a shortcut (example: "Open command
+   * palette"). The cheat sheet uses this.
    */
   views(withHidden = false): CommandView[] {
     return [...this.commands.values(), ...this.dynamic()]

@@ -1,9 +1,9 @@
-// The mascot's motion rules as numbers. Each value implements a rule in RULES.md ("Mascot
-// behaviour"); change the rule there first, then the number here.
+// The motion rules of the mascot as numbers. Each value implements a rule in RULES.md ("Mascot
+// behaviour"). Change the rule there first. Then change the number here.
 
-/** How the mascot moves when nothing is happening. Calm by default: it lives next to your work. */
+/** How the mascot moves when nothing happens. The default is calm: the mascot stays next to your work. */
 export const IDLE = {
-  /** Breathing instead of bobbing: one slow, tiny squash cycle. (Rule M2: loops are slow and small.) */
+  /** Breathing, not bobbing: one slow, very small squash cycle. (Rule M2: loops are slow and small.) */
   breathPeriodMs: 4200,
   breathAmount: 0.018,
   /** Blinks: random gaps, never a rhythm. (Rule M3.) */
@@ -11,36 +11,36 @@ export const IDLE = {
   blinkGapMaxMs: 10000,
   blinkMs: 120,
   doubleBlinkChance: 0.15,
-  /** Now and then it glances around for a moment. (Rule M3: rare, short, random.) */
+  /** Sometimes the mascot looks around for a short time. (Rule M3: rare, short, random.) */
   glanceGapMinMs: 25000,
   glanceGapMaxMs: 70000,
   glanceMs: 1400,
 } as const;
 
-/** Asleep: after a while without anything happening. (Rule M4.) */
+/** Asleep: the mascot sleeps after some time without events. (Rule M4.) */
 export const SLEEP = {
   breathPeriodMs: 6500,
   breathAmount: 0.03,
-  /** A faint "z" drifts up once per this long. */
+  /** A faint "z" rises one time per this interval. */
   zEveryMs: 5000,
   zRiseMs: 3000,
 } as const;
 
 /**
- * While an agent works, the mascot keeps its eyes on the work and shows it (Rule M9), in one of
+ * While an agent works, the mascot looks at the work and shows the work (Rule M9). It uses one of
  * these styles (config.json `mascot.workingAnimation`):
- * - gears:  two small gears above its head turning slowly (one turn per `gearTurnMs`);
- * - hammer: it swings a hammer with its arm onto a tiny anvil now and then, at random gaps;
- * - dots:   a quiet "…" whose dots light up one at a time.
+ * - gears:  two small gears above its head turn slowly (one turn per `gearTurnMs`);
+ * - hammer: its arm swings a hammer onto a very small anvil, at random gaps;
+ * - dots:   a quiet "…". The dots light up one at a time.
  */
 export const WORKING = {
   look: { x: 0.35, y: 0.7 },
-  /** Eyes on the anvil while hammering. */
+  /** The eyes look at the anvil during the hammer animation. */
   hammerLook: { x: -0.8, y: 0.6 },
   gearTurnMs: 6000,
   hammerGapMinMs: 1800,
   hammerGapMaxMs: 3600,
-  /** Raise, smash, rest on the anvil, lift back. */
+  /** Hammer phases: raise, strike, rest on the anvil, lift back. */
   hammerRaiseMs: 260,
   hammerSmashMs: 70,
   hammerRestMs: 160,
@@ -50,16 +50,16 @@ export const WORKING = {
 
 export type WorkingAnimation = 'gears' | 'hammer' | 'dots' | 'none';
 
-/** One-shot reactions: short, then back to calm. (Rule M5.) */
+/** One-time reactions: short, then calm again. (Rule M5.) */
 export const REACTION = {
   cheer: { hops: 1, hopMs: 420, height: 16 },
   alarm: { hops: 2, hopMs: 260, height: 12 },
   markMs: 1200,
-  /** Fast frames only while something is actually moving, plus this tail. */
+  /** Fast frames only while something moves, and for this time after. */
   activeTailMs: 600,
 } as const;
 
-/** Frame rates: draw only as often as the motion needs. (Rule M7.) */
+/** Frame rates: the window draws only as often as the motion needs. (Rule M7.) */
 export const FPS = {
   active: 60,
   calm: 15,
@@ -68,17 +68,17 @@ export const FPS = {
 
 /** Mascot settings in config.json (`mascot` section). */
 export interface MascotConfig {
-  /** Fling the mascot when you let go of it mid-swing. */
+  /** The mascot flies on when you release it during a fast move. */
   throwable: boolean;
-  /** Fall asleep after this long without agent news or you touching it; 0 = never. */
+  /** The mascot sleeps after this time without agent events and without your touch. 0 = never. */
   sleepAfterSeconds: number;
-  /** While an agent waits for you, a small reminder hop this often; 0 = never. */
+  /** The interval of the small reminder hop while an agent waits for you. 0 = never. */
   remindEveryMinutes: number;
-  /** Reminder hops per wait, at most. */
+  /** The maximum number of reminder hops per wait. */
   maxReminders: number;
-  /** 'auto' follows the OS "reduce motion"/"show animations" setting. */
+  /** 'auto' uses the "reduce motion"/"show animations" setting of the operating system. */
   reduceMotion: 'auto' | 'always' | 'never';
-  /** What it shows while an agent works: 'gears', 'hammer', 'dots' or 'none'. */
+  /** The animation while an agent works: 'gears', 'hammer', 'dots' or 'none'. */
   workingAnimation: WorkingAnimation;
 }
 

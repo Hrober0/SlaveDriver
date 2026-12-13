@@ -1,6 +1,6 @@
 let audio: AudioContext | null = null;
 
-/** Two soft synthesized notes: rising for a question, falling-then-up for "done". */
+/** Plays soft synthesized notes. A question gets two rising notes. "done" gets three rising notes. */
 export function playChime(kind: 'question' | 'done'): void {
   try {
     audio = audio || new AudioContext();

@@ -8,21 +8,21 @@ import { onIpc } from '../../core/ipc';
 import { TOAST_CH, type ToastLayout, type ToastMsg, type ToastTone } from './protocol';
 
 export interface ToastsConfig {
-  /** 'mascot': stack next to the mascot (corner when the mascot is off), or a fixed corner. */
+  /** 'mascot': the stack is next to the mascot (in a corner when the mascot is off). Other values: a fixed corner. */
   position: 'mascot' | 'bottom-right' | 'top-right' | 'bottom-left' | 'top-left';
-  /** Seconds a "finished" toast stays; 0 = until handled. */
+  /** Seconds that a "finished" toast stays. 0 = until handled. */
   doneSeconds: number;
-  /** Seconds a question / permission toast stays; 0 = until handled (or answered elsewhere). */
+  /** Seconds that a question or permission toast stays. 0 = until handled (or answered in the editor window). */
   questionSeconds: number;
   infoSeconds: number;
-  /** Most toasts shown at once; the oldest goes first. */
+  /** The maximum number of toasts at one time. The oldest toast goes first. */
   max: number;
   sound: boolean;
 }
 
 const WIDTH = 380;
 const MAX_HEIGHT = 640;
-const MASCOT_GAP_ABOVE = 58;   // from the mascot's center to the stack's bottom edge
+const MASCOT_GAP_ABOVE = 58;   // from the mascot center to the bottom edge of the stack
 const MASCOT_GAP_BELOW = 48;
 const MARGIN = 12;
 
@@ -32,8 +32,9 @@ const APP_NAMES: Record<string, string> = {
 };
 
 /**
- * Stackable dark toasts for agent news and app notices. They slide in next to the mascot (or in
- * a corner), newest closest to it; agent toasts have an "Open" button that jumps to that agent.
+ * A stack of dark toasts for agent events and app notices. Toasts slide in next to the mascot (or
+ * in a corner). The newest toast is closest to the mascot. An agent toast has an "Open" button.
+ * The button opens the editor window of that agent.
  */
 export const toastsFeature: Feature = {
   id: 'toasts',
@@ -93,7 +94,7 @@ class ToastController {
   // ---- sources ---------------------------------------------------------------------------------
 
   private onAlert({ agent, kind }: AgentAlert): void {
-    // One toast per agent: a newer event replaces the older toast.
+    // One toast per agent. A newer agent event replaces the older toast.
     for (const [id, t] of this.live) if (t.agentId === agent.id) this.dismiss(id);
     const tone: ToastTone = kind;
     const what = kind === 'done' ? 'Finished' : kind === 'question' ? 'Has a question' : 'Needs your permission';
@@ -114,7 +115,7 @@ class ToastController {
     this.add({ tone: n.tone ?? 'info', title: n.title, text: n.text, durationMs: this.cfg.infoSeconds * 1000, sound: false });
   }
 
-  /** The agent was handled elsewhere (opened, answered, read): its toast goes away. */
+  /** Removes the toast of each agent that the user handled in another place (opened, answered, read). */
   private onAgents(list: AgentInfo[]): void {
     for (const [id, t] of this.live) {
       if (t.agentId && !list.some((a) => a.id === t.agentId && a.unread)) this.dismiss(id);
@@ -163,7 +164,7 @@ class ToastController {
     s.add(onIpc<string>(TOAST_CH.closed, (e, id) => {
       if (!mine(e)) return;
       this.live.delete(id);
-      // Hidden once the last one has animated out.
+      // Hide the window after the exit animation of the last toast.
       if (!this.live.size && this.win && !this.win.isDestroyed()) this.win.hide();
     }));
   }
@@ -192,7 +193,7 @@ class ToastController {
     if (this.win && !this.win.isDestroyed()) this.win.webContents.send(ch, payload);
   }
 
-  /** Where the stack goes and which way it grows. */
+  /** Calculates the position of the stack and the direction in which it grows. */
   private bounds(): Rectangle {
     const h = Math.max(1, this.height);
     const pos = this.cfg.position;
@@ -205,7 +206,7 @@ class ToastController {
     let side: ToastLayout['side'];
     if (nearMascot) {
       x = p.x - WIDTH / 2;
-      // Above the mascot when there is room for a full stack, else below it.
+      // The stack is above the mascot if a full stack fits there. Otherwise it is below the mascot.
       side = p.y - MASCOT_GAP_ABOVE - wa.y >= Math.min(MAX_HEIGHT, 360) ? 'above' : 'below';
       top = side === 'above' ? p.y - MASCOT_GAP_ABOVE - h : p.y + MASCOT_GAP_BELOW;
     } else {

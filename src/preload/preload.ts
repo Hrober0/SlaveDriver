@@ -1,4 +1,4 @@
-// Sandboxed preload: bundled into a single file, so it may import shared code.
+// Sandboxed preload. It is bundled into one file, so it can import shared code.
 import { contextBridge, ipcRenderer } from 'electron';
 import { IPC, SD_PREFIX, type SdBridge, type WhipApi } from '../shared/ipc';
 

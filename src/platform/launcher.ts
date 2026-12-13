@@ -7,7 +7,7 @@ import type { Launcher } from './types';
 
 const RUN_TIMEOUT_MS = 15000;
 
-/** Runs a detached child and resolves with an error text if it failed, null if it worked. */
+/** Runs a detached child process. Resolves with an error text if it failed, or null if it worked. */
 function runChecked(cmd: string, args: string[], opts: SpawnOptions, label: string): Promise<string | null> {
   return new Promise((resolve) => {
     let out = '';
@@ -19,7 +19,7 @@ function runChecked(cmd: string, args: string[], opts: SpawnOptions, label: stri
       child.stderr?.on('data', (d) => { out += d; });
       child.on('error', (e) => finish(`Could not run ${label}: ${e.message}`));
       child.on('exit', (code) => finish(code === 0 ? null : `${label} failed (exit ${code})${out.trim() ? `: ${out.trim().slice(0, 200)}` : ''}`));
-      // Editors' CLIs hand off to the running app and exit fast; don't wait forever if one doesn't.
+      // An editor CLI usually gives the work to the running editor and exits quickly. This timeout stops the wait if it does not exit.
       setTimeout(() => { child.unref(); finish(null); }, RUN_TIMEOUT_MS).unref();
     } catch (e) {
       finish((e as Error).message);
@@ -40,7 +40,7 @@ abstract class BaseLauncher implements Launcher {
   }
 }
 
-/** Finds a command on PATH the way cmd.exe would (PATHEXT), returning its full path. */
+/** Finds a program on PATH with the cmd.exe rules (PATHEXT). Returns its full path. */
 function whichWindows(cmd: string): string | null {
   if (path.isAbsolute(cmd)) return fs.existsSync(cmd) ? cmd : null;
   const exts = (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean);
@@ -55,9 +55,10 @@ function whichWindows(cmd: string): string | null {
 }
 
 /**
- * Editor CLIs on Windows are .cmd scripts, which only run through cmd.exe. They must be started by
- * full path: started by bare name, a script's %~dp0 points at the wrong folder (cmd.exe quirk) and
- * e.g. VS Code's code.cmd can't find Code.exe.
+ * Editor CLIs on Windows are .cmd scripts. These scripts run only through cmd.exe. The launcher
+ * must start them by full path. If the launcher starts a script by its bare name, %~dp0 in the
+ * script points at the wrong folder (a cmd.exe quirk). Then, for example, code.cmd of VS Code
+ * cannot find Code.exe.
  */
 class WindowsLauncher extends BaseLauncher {
   readonly name = 'windows (cmd.exe, full paths)';
@@ -65,14 +66,14 @@ class WindowsLauncher extends BaseLauncher {
   async openFolderWith(cli: string, folder: string): Promise<string | null> {
     const full = whichWindows(cli);
     if (!full) return `"${cli}" was not found on PATH (config.json agents.editors).`;
-    // cmd.exe would interpret these even inside quotes.
+    // cmd.exe interprets these characters even inside quotes.
     if (/["%^&|<>]/.test(full + folder)) return 'The path has characters that cannot be passed to cmd.exe safely.';
     const native = path.normalize(folder);
     return runChecked(`"${full}" "${native}"`, [], { shell: true, windowsHide: true }, path.basename(full));
   }
 }
 
-/** Linux and macOS: no shell, arguments passed as-is. */
+/** Launcher for Linux and macOS. It uses no shell and passes the arguments unchanged. */
 class PosixLauncher extends BaseLauncher {
   readonly name = 'posix (no shell)';
 

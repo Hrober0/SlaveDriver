@@ -4,25 +4,25 @@ import type { Command } from '../../core/commands';
 import type { Feature, FeatureContext } from '../../core/feature';
 import { AgentBusServer, discoveryFile } from './bus-server';
 import { focusAgentWindow } from './focus';
-import { claudeSettingsFile, hooksInstalled, installHooks, uninstallHooks } from './hooks-installer';
+import { claudeSettingsFile, hookCommand, hooksInstalled, hooksOutdated, installHooks, uninstallHooks } from './hooks-installer';
 import { AgentRegistry } from './registry';
 
 export interface AgentsConfig {
-  /** Preferred local port of the agent bus (a random one is used if it is taken). */
+  /** Preferred local port of the agent bus. If the port is taken, the agent bus uses a random port. */
   port: number;
   notifyWhenDone: boolean;
   notifyOnQuestion: boolean;
-  /** Sound for system notifications (toasts have their own `toasts.sound`). */
+  /** Sound for system notifications. Toasts have their own setting, `toasts.sound`. */
   sound: boolean;
-  /** System notifications: 'auto' = only when the toasts feature is off. */
+  /** System notifications. 'auto' means: only when the toasts feature is off. */
   systemNotifications: 'auto' | 'always' | 'never';
-  /** Host app -> CLI that focuses its window when given the project folder. */
+  /** Map from host app to CLI. The CLI gets the project folder and focuses the editor window. */
   editors: Record<string, string>;
   forgetAfterHours: number;
 }
 
 const MUTE_MS = 60 * 60 * 1000;
-/** Palette section with one "open this agent's window" entry per agent. */
+/** Palette section. It has one entry per agent that opens the editor window of the agent. */
 export const AGENT_WINDOWS_GROUP = 'agents.windows';
 
 const STATUS_BADGE: Record<AgentStatus, { label: string; color: string }> = {
@@ -33,12 +33,15 @@ const STATUS_BADGE: Record<AgentStatus, { label: string; color: string }> = {
   ended: { label: 'ended', color: 'gray' },
 };
 
-/** How often closed editor windows are looked for (their agents leave the list). */
+/** state.json key of the agent list that is kept through a restart of the app. */
+const AGENTS_STATE_KEY = 'agents';
+
+/** Interval of the search for closed editor windows. The agents of a closed editor window leave the list. */
 const SWEEP_MS = 15_000;
 
 /**
- * Knows what the agents in every editor window are doing. Agents report over a local HTTP bus
- * (see src/shared/agent-protocol.ts); for Claude Code, a hook script does it (hooks/claude-code.js).
+ * Knows the state of the agents in every editor window. Agents send agent events to the agent bus
+ * (see src/shared/agent-protocol.ts). For Claude Code, a hook runs the adapter (hooks/claude-code.js).
  */
 export const agentsFeature: Feature = {
   id: 'agents',
@@ -92,27 +95,53 @@ class AgentsController {
       ctx.bus.emit('notify', { title: 'Agent notifications are off', text: `Could not open the local agent bus: ${(e as Error).message}` });
     });
     s.add(() => this.server.stop());
+    // The agent list survives a restart of the app (state.json). The first sweep removes the agents
+    // of closed editor windows and old agents.
+    this.registry.restore(ctx.state.get<AgentInfo[]>(AGENTS_STATE_KEY) ?? []);
+    this.registry.sweep((pid) => ctx.platform.processes.alive(pid));
+    s.add(() => ctx.state.set(AGENTS_STATE_KEY, this.registry.list()));
     s.add(() => ctx.bus.emit('agents:changed', []));
-    // Re-evaluate "x min ago" now and then; drop agents whose editor window closed.
+    // Update "x min ago" at intervals. Remove agents whose editor window closed.
     const t = setInterval(() => ctx.bus.emit('agents:changed', this.registry.list()), 60_000);
     const sweep = setInterval(() => this.registry.sweep((pid) => ctx.platform.processes.alive(pid)), SWEEP_MS);
     s.add(() => { clearInterval(t); clearInterval(sweep); });
     this.registerCommands();
+    this.refreshHooks();
+  }
+
+  /** The hook command for this app. The Electron of the app runs hooks/claude-code.js (see hookCommand). */
+  private get hookCommand(): string {
+    return hookCommand(path.join(this.ctx.paths.root, 'hooks', 'claude-code.js'), process.execPath);
+  }
+
+  /**
+   * At start, the app writes installed hooks again if they have an old command (the `node` form, or
+   * a moved app folder). Hooks that are not installed stay not installed.
+   */
+  private refreshHooks(): void {
+    try {
+      if (hooksOutdated(this.hookCommand)) {
+        installHooks(this.hookCommand);
+        console.log('Claude Code hooks updated to the current command.');
+      }
+    } catch (e) {
+      console.error('Could not update Claude Code hooks:', (e as Error).message);
+    }
   }
 
   private get cfg(): AgentsConfig {
     return this.ctx.config.section<AgentsConfig>('agents');
   }
 
-  /** Sessions whose window lookup was already tried (it lists every process: once is enough). */
+  /** Sessions for which the app already tried the window lookup. The lookup lists every process, so one try is enough. */
   private readonly windowLookups = new Set<string>();
 
   private async onEvent(e: AgentEvent): Promise<void> {
     this.registry.apply(e);
     const id = `${e.source}:${e.sessionId}`;
-    // Find the session's own editor window process while the sender is still alive (it waits for
-    // our reply): the child of the editor's main process on the sender's ancestry. In VS Code that
-    // is the window's extension host, which lives exactly as long as the window.
+    // Find the window process of the session while the sender still runs (the sender waits for the
+    // reply). The window process is the child of the main process of the editor, on the path from
+    // the sender up. In VS Code, it is the extension host, which lives as long as the editor window.
     if (!e.pid || !e.host?.pid || e.type === 'session-end' || this.windowLookups.has(id)) return;
     if (this.registry.get(id)?.windowPid) return;
     this.windowLookups.add(id);
@@ -153,7 +182,7 @@ class AgentsController {
     return {
       id: `agents.jump:${a.id}`,
       title: a.title,
-      // Listed first in the palette, in their own section (see main.ts groups).
+      // The palette shows these commands first, in their own section (see the groups in main.ts).
       group: AGENT_WINDOWS_GROUP,
       detail: [a.message, a.project && path.basename(a.project) !== a.title ? a.project : '', ago(a.updatedAt)]
         .filter(Boolean).join(' · '),
@@ -218,7 +247,7 @@ class AgentsController {
         keywords: ['setup', 'integration', 'claude', 'connect'],
         run: () => {
           try {
-            const file = installHooks(path.join(this.ctx.paths.root, 'hooks', 'claude-code.js'));
+            const file = installHooks(this.hookCommand);
             bus.emit('notify', { title: 'Claude Code connected', text: `Hooks added to ${file}. New and resumed sessions will report in.`, tone: 'done' });
           } catch (e) {
             bus.emit('notify', { title: 'Could not install hooks', text: (e as Error).message });

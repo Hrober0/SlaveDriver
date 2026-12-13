@@ -12,29 +12,31 @@ interface Overlay {
 
 const POLL_MS = 4;
 
-// (metrics-changed also fires for work-area-only changes like an auto-hiding panel; ignore those.)
+// The key ignores work-area changes. 'display-metrics-changed' also fires when only the work area
+// changes, for example for an auto-hiding taskbar.
 const layoutKey = (ds: Display[]): string => JSON.stringify(ds.map((d) => [d.id, d.bounds]));
 
 /**
- * One click-through overlay per display, created once and never moved. Moving a single overlay
- * between displays flickered: KWin re-places XWayland windows, so its reported bounds could
- * disagree with the requested ones and it got re-placed on every poll tick.
+ * Manages one overlay per display. Each overlay is created one time and never moves. One overlay
+ * that moved between displays flickered. The cause: KWin re-places XWayland windows. The reported
+ * bounds then did not always agree with the requested bounds, and KWin re-placed the overlay on
+ * each poll tick.
  *
- * The overlay under the cursor is "active": it gets cursor updates and draws the whip.
+ * The overlay under the cursor is "active". The active overlay gets cursor updates and draws the whip.
  */
 export class OverlayManager {
   private overlays: Overlay[] = [];
   private active: Overlay | null = null;
   private pollTimer: NodeJS.Timeout | null = null;
 
-  /** @param requestState asks the app to push fresh state (e.g. after a window loaded). */
+  /** @param requestState asks the app to send the current state (for example, after a window loads). */
   constructor(
     private readonly locateCursor: CursorLocator,
     private readonly placer: WindowPlacer,
     private readonly requestState: () => void,
   ) {}
 
-  /** (Re)creates one hidden overlay per display. */
+  /** Creates one hidden overlay per display. Existing overlays are destroyed first. */
   create(): void {
     this.destroy();
     this.overlays = screen.getAllDisplays().map((display) => {
@@ -57,11 +59,11 @@ export class OverlayManager {
       && layoutKey(screen.getAllDisplays()) !== layoutKey(this.overlays.map((o) => o.display));
   }
 
-  /** Shows every overlay without stealing focus and starts routing the cursor to them. */
+  /** Shows all overlays without focus and starts to send the cursor position to them. */
   show(): void {
     this.active = this.overlayAt(this.locateCursor());
     for (const o of this.live()) {
-      o.win.showInactive();         // never steal focus from VS Code
+      o.win.showInactive();         // the editor window keeps the focus
       o.win.setAlwaysOnTop(true, 'screen-saver');
     }
     this.startTracking();
@@ -96,7 +98,7 @@ export class OverlayManager {
     const p = this.locateCursor();
     const o = this.overlayAt(p);
     if (o !== this.active) {
-      // Cursor moved to another monitor: hand the whip to that display's overlay.
+      // The cursor moved to another display. The overlay of that display now draws the whip.
       this.active = o;
       this.requestState();
     }
@@ -105,7 +107,7 @@ export class OverlayManager {
     o.win.webContents.send(IPC.cursor, { x: p.x - b.x, y: p.y - b.y });
   }
 
-  /** Overlay under the cursor. In a gap between displays, keep the current one instead of bouncing. */
+  /** Returns the overlay under the cursor. In a gap between displays, the current overlay stays active (no switching back and forth). */
   private overlayAt(p: Point): Overlay | null {
     const hit = this.overlays.find((o) => containsPoint(o.display.bounds, p));
     if (hit) return hit;

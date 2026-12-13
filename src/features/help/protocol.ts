@@ -1,12 +1,12 @@
-// The cheat sheet is a panel (src/shared/panel.ts) with id 'help'; this is what it opens with.
+// The cheat sheet is a panel (src/shared/panel.ts) with id 'help'. This is the data it opens with.
 import type { CommandView } from '../../shared/commands';
 
 export interface HelpOpen {
-  /** Every command, including hidden ones that have a shortcut. Agent window rows are left out. */
+  /** All commands, also hidden commands that have a shortcut. Agent window rows are not included. */
   items: CommandView[];
-  /** Which mouse gestures exist right now (they belong to features that may be off). */
+  /** The mouse actions that exist now (they belong to features that can be off). */
   mascot: boolean;
   tray: boolean;
-  /** Where shortcuts are configured. */
+  /** The file where the shortcuts are configured. */
   configPath: string;
 }

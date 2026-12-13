@@ -2,7 +2,7 @@ import { Notification } from 'electron';
 import type { PlatformInfo } from './info';
 import type { NoticeOptions, Notifier } from './types';
 
-/** Native notifications: Windows toasts, macOS Notification Center, libnotify on Linux. */
+/** System notifications: Windows toast notifications, macOS Notification Center, libnotify on Linux. */
 class ElectronNotifier implements Notifier {
   constructor(readonly name: string) {}
 

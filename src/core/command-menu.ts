@@ -1,10 +1,10 @@
 import type { MenuItemConstructorOptions } from 'electron';
 import type { CommandRegistry } from './commands';
 
-/** '-' is a separator. Ids of commands that are not registered (feature off) are skipped. */
+/** A '-' is a separator. The menu skips ids of commands that are not registered (feature off). */
 export type MenuSpec = Array<string | '-'>;
 
-/** Builds a native menu from command ids, so the tray and the mascot menu stay in step with the palette. */
+/** Builds a native menu from command ids. Thus the tray menu and the mascot menu show the same commands as the palette. */
 export function commandMenu(commands: CommandRegistry, spec: MenuSpec): MenuItemConstructorOptions[] {
   const items: MenuItemConstructorOptions[] = [];
   for (const id of spec) {
@@ -18,7 +18,7 @@ export function commandMenu(commands: CommandRegistry, spec: MenuSpec): MenuItem
     items.push({
       label: v.title,
       accelerator: v.shortcut,
-      // Global shortcuts are handled elsewhere; the menu only displays them.
+      // Other code registers the shortcuts. The menu only shows them.
       registerAccelerator: false,
       ...(v.checked !== undefined && { type: 'checkbox' as const, checked: v.checked }),
       click: () => commands.run(id),

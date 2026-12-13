@@ -1,7 +1,7 @@
 import fs from 'fs';
 import type { Words } from '../shared/types';
 
-/** words.json: the "<first> <second>" message parts. Keeps the previous words on a bad edit. */
+/** words.json: the parts of the "<first> <second>" message. After a bad edit, the previous words stay. */
 export class WordsStore {
   private current: Words = { first: ['ouch'], second: ['my head'] };
 
@@ -24,7 +24,7 @@ export class WordsStore {
     return this.current;
   }
 
-  /** Reloads on save and notifies `onChange`. */
+  /** Loads the file again after each save. Then calls `onChange`. */
   watch(onChange: (w: Words) => void): void {
     fs.watchFile(this.filePath, { interval: 500 }, () => onChange(this.load()));
   }

@@ -1,5 +1,5 @@
-// The mascot window: draws the resting/carried mascot and its badges, and turns
-// pointer input into press/release/menu messages. Main does the actual moving.
+// The mascot window. It draws the mascot at rest or carried, and its badges. It changes pointer
+// input into press/release/menu messages. The main process moves the window.
 import { BODY_COLOR, drawCritter, restingLook, CRITTER_H, CRITTER_W, LEFT_ARM, PX, type CritterLook, type Eyes } from '../../../shared/critter';
 import type { SdBridge } from '../../../shared/ipc';
 import { MASCOT_HURT_MS, MASCOT_JUMP_MS } from '../../../shared/mascot-timing';
@@ -19,7 +19,8 @@ const sd = window.sd;
 const canvas = document.getElementById('c') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
-const GRAB_RADIUS = 46;
+/** Extra px around the sprite that also count as "on the mascot". */
+const HIT_MARGIN = 5;
 const SHAKE_WINDOW_MS = 1200;
 const SHAKES_FOR_DIZZY = 4;
 
@@ -30,11 +31,11 @@ let dragging = false;
 let vel = { vx: 0, vy: 0 };
 let hover = false;
 
-// Pendulum for the dangle while carried / thrown.
+// Pendulum for the swing while the mascot is carried or thrown.
 let tilt = 0;
 let tiltVel = 0;
 
-// One-shot reactions (performance.now() timestamps).
+// One-time reactions (performance.now() timestamps).
 let landAt = -1e9;
 let landImpact = 0;
 let bumpAt = -1e9;
@@ -44,16 +45,16 @@ let alarmAt = -1e9;
 let dizzyUntil = 0;
 let settings: MascotConfig = MASCOT_DEFAULTS;
 
-// Calm-idle state (RULES.md "Mascot behaviour").
+// Calm idle state (RULES.md "Mascot behaviour").
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 let nextBlink = performance.now() + rand(IDLE.blinkGapMinMs, IDLE.blinkGapMaxMs);
 let blinks: number[] = [];                 // start times of the current blink (or double blink)
 let nextGlance = performance.now() + rand(IDLE.glanceGapMinMs, IDLE.glanceGapMaxMs);
 let glanceAt = -1e9;
 let glanceDir = 1;
-/** Last time the user touched it or an agent had news: it stays awake around these. */
+/** The last time the user touched the mascot or an agent event arrived. The mascot stays awake near these times. */
 let lastActivity = performance.now();
-// Working: next hammer strike (start time of the swing).
+// Working: the next hammer strike (start time of the swing).
 let hammerAt = -1e9;
 let nextHammer = performance.now() + 800;
 // Reminders while an agent waits.
@@ -80,7 +81,7 @@ function resize(): void {
 addEventListener('resize', resize);
 resize();
 
-// ---- messages from main -------------------------------------------------------------------------
+// ---- messages from the main process -------------------------------------------------------------
 
 sd.on<MascotLayout>(MASCOT_CH.layout, (l) => {
   layout = l;
@@ -89,15 +90,15 @@ sd.on<MascotLayout>(MASCOT_CH.layout, (l) => {
 sd.on<MascotModelMsg>(MASCOT_CH.model, (m) => { model = m; });
 sd.on<BadgesMsg>(MASCOT_CH.badges, (b) => {
   if (b.waiting && !badges.waiting) { waitingSince = performance.now(); reminders = 0; }
-  // Any change wakes it, including agents starting or finishing work: it falls asleep only
-  // sleepAfterSeconds after the last agent finished (M4).
+  // Each change wakes the mascot, also when an agent starts or finishes work. The mascot sleeps
+  // only sleepAfterSeconds after the last agent finished (M4).
   if (b.waiting !== badges.waiting || b.done !== badges.done || b.working !== badges.working) wake();
   badges = b;
 });
 sd.on<MascotConfig>(MASCOT_CH.settings, (c) => { settings = { ...MASCOT_DEFAULTS, ...c }; });
 sd.on<MotionMsg>(MASCOT_CH.motion, (m) => {
   vel = m;
-  // Count hard direction changes: shake it enough and it gets dizzy.
+  // Count the hard direction changes. After enough shakes, the mascot is dizzy.
   const sign = Math.abs(m.vx) > 900 ? Math.sign(m.vx) : 0;
   if (sign && lastVxSign && sign !== lastVxSign) reversals.push(performance.now());
   if (sign) lastVxSign = sign;
@@ -132,8 +133,18 @@ sd.on<ReactMsg>(MASCOT_CH.react, (r) => {
 
 // ---- input --------------------------------------------------------------------------------------
 
+/** True if the pointer is on the sprite (its box plus HIT_MARGIN), not only somewhere in the window. */
 const nearMascot = (e: PointerEvent | MouseEvent) =>
-  Math.hypot(e.clientX - layout.anchor.x, e.clientY - layout.anchor.y) < GRAB_RADIUS;
+  Math.abs(e.clientX - layout.anchor.x) <= CRITTER_W / 2 + HIT_MARGIN
+  && Math.abs(e.clientY - layout.anchor.y) <= CRITTER_H / 2 + HIT_MARGIN;
+
+/** Tells the main process when the pointer enters or leaves the mascot. Then the rest of the window lets clicks through. */
+let reportedHit = false;
+function reportHit(over: boolean): void {
+  if (over === reportedHit) return;
+  reportedHit = over;
+  sd.send(MASCOT_CH.hit, over);
+}
 
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !nearMascot(e)) return;
@@ -150,10 +161,11 @@ canvas.addEventListener('pointercancel', release);
 canvas.addEventListener('pointermove', (e) => {
   if (canvas.hasPointerCapture(e.pointerId)) sd.send(MASCOT_CH.pointer, { x: e.screenX, y: e.screenY });
   hover = nearMascot(e);
+  reportHit(hover || canvas.hasPointerCapture(e.pointerId));
   if (hover) wake();
   canvas.style.cursor = dragging ? 'grabbing' : hover ? 'grab' : 'default';
 });
-canvas.addEventListener('pointerleave', () => { hover = false; });
+canvas.addEventListener('pointerleave', () => { hover = false; reportHit(false); });
 addEventListener('contextmenu', (e) => {
   e.preventDefault();
   if (nearMascot(e)) sd.send(MASCOT_CH.menu);
@@ -175,14 +187,14 @@ function addPuffs(now: number, impact: number): void {
   }
 }
 
-/** Hop height for a burst of `n` hops of `ms` each starting at `t0`. */
+/** Returns the hop height for a series of `n` hops. Each hop takes `ms`. The series starts at `t0`. */
 function hops(now: number, t0: number, n: number, ms: number, height: number): number {
   const t = now - t0;
   if (t < 0 || t > n * ms) return 0;
   return Math.abs(Math.sin((t / ms) * Math.PI)) * height;
 }
 
-/** Is anything moving right now that needs full frame rate? */
+/** True if something moves now and needs the full frame rate. */
 function busy(now: number): boolean {
   const since = (t: number, ms: number) => now - t < ms + REACTION.activeTailMs;
   return dragging || puffs.length > 0 || Math.abs(tilt) > 0.01 || now < dizzyUntil
@@ -194,7 +206,7 @@ function busy(now: number): boolean {
 
 const HAMMER_MS = WORKING.hammerRaiseMs + WORKING.hammerSmashMs + WORKING.hammerRestMs + WORKING.hammerReturnMs;
 
-/** A hammer swing is in progress (it needs full frame rate for those ~0.9 s). */
+/** True during a hammer swing. The swing needs the full frame rate for about 0.9 s. */
 function hammering(now: number): boolean {
   if (!badges.working || settings.workingAnimation !== 'hammer' || reducedMotion() || dragging) return false;
   if (now >= nextHammer) {
@@ -217,7 +229,7 @@ function loop(): void {
     lastDraw = now;
     frame(now);
   }
-  // Calm: wake up rarely. Busy: every display frame.
+  // Calm: the loop runs rarely. Busy: the loop runs on each display frame.
   if (fps === FPS.active) requestAnimationFrame(loop);
   else setTimeout(() => requestAnimationFrame(loop), 1000 / fps);
 }
@@ -226,31 +238,31 @@ function frame(now: number): void {
   const wall = Date.now();
   ctx.clearRect(0, 0, innerWidth, innerHeight);
 
-  // While the whip overlay plays the hurt + hop, it draws the mascot; we stay empty.
+  // During the hurt and hop, the overlay draws the mascot. This window stays empty.
   const m = model?.mascot;
   if (m && m.hitAt && wall - m.hitAt < MASCOT_HURT_MS + MASCOT_JUMP_MS) return;
 
   const calm = reducedMotion();
   const a = layout.anchor;
-  let look: CritterLook = { x: a.x, y: a.y, legFrame: 0, now };   // legs still unless moving (M1)
+  let look: CritterLook = { x: a.x, y: a.y, legFrame: 0, now };   // legs do not move unless the mascot moves (M1)
   let eyes: Eyes = 'normal';
   const speed = Math.hypot(vel.vx, vel.vy);
   const dizzy = now < dizzyUntil || (dragging && isShaken(now));
   const sleeping = asleep(now);
 
-  // Pendulum: swings against the motion while carried or flying.
+  // Pendulum: the mascot swings against the motion while it is carried or flies.
   const target = dragging && !calm ? Math.max(-1, Math.min(1, -vel.vx / 2200)) : 0;
   tiltVel += ((target - tilt) * 90 - tiltVel * 7) / 60;
   tilt += tiltVel / 60;
   if (!dragging && Math.abs(tilt) < 0.01 && Math.abs(tiltVel) < 0.01) { tilt = 0; tiltVel = 0; }
 
   if (dragging) {
-    // The user is moving it: it may react as much as it likes (M6).
+    // The user moves the mascot. Strong reactions are allowed now (M6).
     look = {
       ...look,
       tilt,
       tiltPivot: 'head',
-      legFrame: calm ? 0 : Math.floor(now / (speed > 600 ? 70 : 140)),   // kicking
+      legFrame: calm ? 0 : Math.floor(now / (speed > 600 ? 70 : 140)),   // legs kick
       sy: 1.08, sx: 0.94,
       shadow: false,
     };
@@ -261,7 +273,7 @@ function frame(now: number): void {
         : { periodMs: IDLE.breathPeriodMs, amount: IDLE.breathAmount };
     const resting = restingLook(m?.hitAt ? m.hitAt + MASCOT_HURT_MS + MASCOT_JUMP_MS : 0, wall, breath);
     look = { ...look, ...resting, tilt: tilt || 0 };
-    // Landing from a carry or throw: short drop, then squash.
+    // Landing after a carry or a throw: a short drop, then a squash.
     const sinceLand = now - landAt;
     if (!calm && sinceLand < 110) {
       look.lift = (1 - sinceLand / 110) * 16;
@@ -277,7 +289,7 @@ function frame(now: number): void {
       const k = 1 - sinceBump / 180;
       if (bumpSide === 'x') look.sx = 1 - 0.3 * k; else look.sy = 1 - 0.3 * k;
     }
-    // Agent news: one short reaction, then calm again (M5). Reduced motion: eyes only.
+    // Agent event: one short reaction, then calm again (M5). With reduced motion, only the eyes react.
     const c = REACTION.cheer, al = REACTION.alarm;
     const cheering = now - cheerAt < c.hops * c.hopMs;
     const alarmed = now - alarmAt < al.hops * al.hopMs;
@@ -285,7 +297,7 @@ function frame(now: number): void {
     if (cheering) eyes = 'happy';
     else if (alarmed) eyes = 'wide';
 
-    // Waiting agent: no looping motion, just an occasional reminder hop, a few times at most (M5).
+    // Waiting agent: no loop motion. Only a reminder hop at intervals, a few times at most (M5).
     if (badges.waiting && settings.remindEveryMinutes > 0 && reminders < settings.maxReminders
       && now - waitingSince > settings.remindEveryMinutes * 60_000) {
       reminders++;
@@ -297,12 +309,12 @@ function frame(now: number): void {
       eyes = 'closed';
     } else if (eyes === 'normal') {
       if (badges.working && !hover) {
-        look.look = { ...(settings.workingAnimation === 'hammer' ? WORKING.hammerLook : WORKING.look) };   // eyes on the work (M9)
+        look.look = { ...(settings.workingAnimation === 'hammer' ? WORKING.hammerLook : WORKING.look) };   // the eyes look at the work (M9)
       }
       if (hover) {
         look.look = { x: 0, y: -1 };
       } else if (!calm) {
-        // Rare glance to one side (M3).
+        // A rare look to one side (M3).
         if (now > nextGlance) {
           glanceAt = now;
           glanceDir = Math.random() < 0.5 ? -1 : 1;
@@ -310,7 +322,7 @@ function frame(now: number): void {
         }
         if (now - glanceAt < IDLE.glanceMs) look.look = { x: glanceDir, y: 0 };
       }
-      // Blinks at random gaps, sometimes a double blink (M3).
+      // Blinks at random gaps. Some blinks are double blinks (M3).
       if (now > nextBlink) {
         blinks = Math.random() < IDLE.doubleBlinkChance ? [now, now + IDLE.blinkMs * 2.2] : [now];
         nextBlink = now + rand(IDLE.blinkGapMinMs, IDLE.blinkGapMaxMs);
@@ -324,7 +336,7 @@ function frame(now: number): void {
   }
   look.eyes = eyes;
   const showWork = !sleeping && !!badges.working && !dragging && now - alarmAt >= REACTION.markMs;
-  // The hammer is held by the left arm, which then moves with it.
+  // The left arm holds the hammer and moves with it. Thus drawHammer draws this arm, not the sprite.
   if (showWork && settings.workingAnimation === 'hammer') look.hideLeftArm = true;
 
   drawPuffs(now);
@@ -338,7 +350,7 @@ function frame(now: number): void {
   drawBadges(a.x + CRITTER_W / 2 - 2, headY + 2);
 }
 
-/** Shows that an agent is working, in the configured style (M9). `headY`: top of the sprite. */
+/** Shows that an agent works, in the configured style (M9). `headY` is the top of the sprite. */
 function drawWorking(x: number, headY: number, groundY: number, now: number, still: boolean): void {
   switch (settings.workingAnimation) {
     case 'gears': drawGears(x, headY, still ? 0 : now); break;
@@ -348,7 +360,7 @@ function drawWorking(x: number, headY: number, groundY: number, now: number, sti
   }
 }
 
-/** One gear: `teeth` square teeth around a disc with a hole. */
+/** Draws one gear: `teeth` square teeth around a disc with a hole. */
 function gear(cx: number, cy: number, r: number, teeth: number, angle: number, fill: string): void {
   const outer = r + 2.6;
   ctx.save();
@@ -376,35 +388,36 @@ function gear(cx: number, cy: number, r: number, teeth: number, angle: number, f
   ctx.restore();
 }
 
-/** Two meshed gears above the head, turning slowly (one big-gear turn per gearTurnMs). */
+/** Draws two meshed gears above the head. They turn slowly (the big gear turns one time per gearTurnMs). */
 function drawGears(x: number, headY: number, now: number): void {
   const big = { r: 7.5, teeth: 8 }, small = { r: 5, teeth: 6 };
   const a = (now / WORKING.gearTurnMs) * Math.PI * 2;
   const b = { x: x - 7, y: headY - 17 };
   const dist = big.r + small.r + 2.8;
-  const dir = 0.62;                               // radians: small gear sits down-right
+  const dir = 0.62;                               // radians: the small gear is down and to the right
   const s = { x: b.x + Math.cos(dir) * dist, y: b.y + Math.sin(dir) * dist };
   ctx.save();
   ctx.globalAlpha = 0.9;
   gear(b.x, b.y, big.r, big.teeth, a, '#ced4da');
-  // Opposite direction, faster by the tooth ratio; offset by half a tooth so the teeth mesh.
+  // The small gear turns in the opposite direction, faster by the tooth ratio. Its offset of half a
+  // tooth makes the teeth mesh.
   gear(s.x, s.y, small.r, small.teeth, -a * (big.teeth / small.teeth) + Math.PI / small.teeth + dir * (1 + big.teeth / small.teeth), '#adb5bd');
   ctx.restore();
 }
 
-// Arm + hammer geometry, in px. The arm turns at the shoulder (body edge); the handle sits across
-// the hand, pointing up at rest, so swinging the arm down brings the head down on the anvil.
-const ARM_LEN = LEFT_ARM.cols * PX;            // as long as the sprite's arm
+// Arm and hammer geometry, in px. The arm turns at the shoulder (body edge). The hammer handle is
+// across the hand and points up at rest. Thus a down swing of the arm moves the hammer head down onto the anvil.
+const ARM_LEN = LEFT_ARM.cols * PX;            // same length as the arm of the sprite
 const ARM_W = LEFT_ARM.rows * PX;
 const HANDLE = 15;
 const HEAD = { w: 13, h: 6 };                  // across / along the handle
-/** Where along the arm the fist holds the handle. */
+/** The position along the arm where the fist holds the handle. */
 const HAND = ARM_LEN - 3;
-// Radians, arm turned down from horizontal. At `hit` the arm points almost straight down, so the
-// handle lies nearly flat and the head's face comes down level on the anvil.
+// Radians, the angle of the arm down from horizontal. At `hit`, the arm points almost straight down.
+// Then the handle is almost horizontal, and the face of the hammer head comes down level on the anvil.
 const SWING = { rest: 0, raised: -0.55, hit: 1.35 };
 
-/** Arm angle for a swing that started `t` ms ago (see WORKING.hammer*). */
+/** Returns the arm angle for a swing that started `t` ms ago (see WORKING.hammer*). */
 function swingAngle(t: number): number {
   const W = WORKING;
   const ease = (k: number) => 1 - (1 - k) * (1 - k);
@@ -415,20 +428,20 @@ function swingAngle(t: number): number {
   return SWING.rest;
 }
 
-/** Local frame of the swinging arm: origin at the shoulder, +x out along the arm, -y "up". */
+/** Returns the local frame of the arm during the swing: origin at the shoulder, +x out along the arm, -y "up". */
 function armFrame(shoulder: { x: number; y: number }, ang: number) {
   const dx = -Math.cos(ang), dy = Math.sin(ang);          // along the arm (to the left, turned down)
-  const ux = -Math.sin(ang), uy = -Math.cos(ang);         // the arm's "up" (handle direction)
+  const ux = -Math.sin(ang), uy = -Math.cos(ang);         // "up" of the arm (handle direction)
   return (along: number, up: number) => ({ x: shoulder.x + dx * along + ux * up, y: shoulder.y + dy * along + uy * up });
 }
 
-/** The left arm swings a hammer onto a tiny anvil, at random gaps (M9). */
+/** Draws the left arm. The arm swings a hammer onto a very small anvil, at random gaps (M9). */
 function drawHammer(x: number, headY: number, groundY: number, now: number, still: boolean): void {
   const shoulder = { x: x - CRITTER_W / 2 + ARM_LEN, y: headY + (LEFT_ARM.rowTop + LEFT_ARM.rows / 2) * PX };
   const ang = still ? SWING.rest : swingAngle(now - hammerAt);
   const hitT = now - hammerAt - WORKING.hammerRaiseMs - WORKING.hammerSmashMs;
 
-  // Anvil under the lowest point of the hammer head at the moment of the hit (fixed on the ground).
+  // The anvil is below the lowest point of the hammer head at the strike. The anvil does not move.
   const hitAt = armFrame(shoulder, SWING.hit);
   const faceA = hitAt(HAND + HEAD.w / 2, HANDLE), faceB = hitAt(HAND + HEAD.w / 2, HANDLE + HEAD.h);
   const land = { x: (faceA.x + faceB.x) / 2, y: Math.max(faceA.y, faceB.y) + 1 };
@@ -446,16 +459,16 @@ function drawHammer(x: number, headY: number, groundY: number, now: number, stil
     ctx.stroke();
   };
   ctx.save();
-  // Handle from the fist up to the head, then the head across its end.
+  // The handle goes from the fist up to the hammer head. The hammer head is across the end of the handle.
   const hand = HAND;
   poly([at(hand - 1.5, 0), at(hand + 1.5, 0), at(hand + 1.5, HANDLE), at(hand - 1.5, HANDLE)], '#8d5a3b', 'rgba(0,0,0,0.45)');
   poly([at(hand - HEAD.w / 2, HANDLE), at(hand + HEAD.w / 2, HANDLE), at(hand + HEAD.w / 2, HANDLE + HEAD.h), at(hand - HEAD.w / 2, HANDLE + HEAD.h)],
     '#adb5bd', 'rgba(0,0,0,0.6)');
-  // The arm itself, in body colour, over the handle's end (the fist).
+  // The arm, in body colour, over the end of the handle (the fist).
   poly([at(-1, -ARM_W / 2), at(ARM_LEN, -ARM_W / 2), at(ARM_LEN, ARM_W / 2), at(-1, ARM_W / 2)], BODY_COLOR);
   ctx.restore();
 
-  // A couple of sparks on impact.
+  // Some sparks at the strike.
   if (!still && hitT >= 0 && hitT < 220) {
     const k = hitT / 220;
     ctx.save();
@@ -467,7 +480,7 @@ function drawHammer(x: number, headY: number, groundY: number, now: number, stil
   }
 }
 
-/** A small anvil whose face is at `topY`, standing on `groundY`. */
+/** Draws a small anvil. Its face is at `topY` and its base is on `groundY`. */
 function drawAnvil(cx: number, topY: number, groundY: number): void {
   ctx.save();
   ctx.fillStyle = '#495057';
@@ -489,7 +502,7 @@ function drawAnvil(cx: number, topY: number, groundY: number): void {
   ctx.restore();
 }
 
-/** A quiet "…": one dot lit at a time, stepping slowly. */
+/** Draws a quiet "…". One dot at a time is lit, and the lit dot changes slowly. */
 function drawDots(x: number, y: number, now: number, still: boolean): void {
   const lit = still ? -1 : Math.floor(now / WORKING.dotStepMs) % 3;
   ctx.save();
@@ -503,7 +516,7 @@ function drawDots(x: number, y: number, now: number, still: boolean): void {
   ctx.restore();
 }
 
-/** A faint "z" drifting up now and then while asleep (M4). */
+/** Draws a faint "z" that rises at intervals while the mascot sleeps (M4). */
 function drawZ(x: number, y: number, now: number, still: boolean): void {
   const t = still ? 0.5 : (now % SLEEP.zEveryMs) / SLEEP.zRiseMs;
   if (t > 1) return;
@@ -563,7 +576,7 @@ function drawMark(text: string, x: number, y: number, color: string): void {
   ctx.restore();
 }
 
-/** Badges sit still: state is shown, not animated (M5). */
+/** Draws the badges. Badges do not move: they show a state and have no animation (M5). */
 function drawBadges(x: number, y: number): void {
   const items: Array<[string, string]> = [];
   if (badges.waiting) items.push([badges.waiting > 1 ? `?${badges.waiting}` : '?', '#fab005']);

@@ -2,18 +2,20 @@ import { screen } from 'electron';
 import type { Point } from '../../shared/geometry';
 import type { CursorProvider } from '../types';
 
-/** Something that may know where the global cursor is. */
+/** A source that can know the global cursor position. */
 export interface CursorSource {
-  /** Global screen position in DIP, or null if this source can't tell right now. */
+  /** Global screen position in DIP, or null if this source does not know it now. */
   position(): Point | null;
 }
 
-/** Hints older than this are ignored: the drag that produced them has ended. */
+/** The cursor ignores hints older than this value. The drag that gave them has ended. */
 const HINT_TTL_MS = 150;
 
 /**
- * Asks the helper sources in order (e.g. KWin), then, where the OS hides the pointer from us,
- * a recent position one of our windows saw, and finally Electron's own view.
+ * Gets the cursor position from these sources, in this order:
+ * 1. The helper sources (for example, KWin).
+ * 2. A recent position that a window of the app saw. Only where the OS hides the pointer from the app.
+ * 3. The position that Electron sees.
  */
 export class CompositeCursor implements CursorProvider {
   private lastHint: { p: Point; at: number } | null = null;

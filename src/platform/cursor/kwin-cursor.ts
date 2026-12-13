@@ -1,9 +1,9 @@
 // Global cursor tracking on KDE Plasma Wayland.
 //
-// On Wayland, Electron (native or via XWayland) only sees the pointer while it is over one of
-// its own windows. The overlay is click-through, so getCursorScreenPoint() freezes. KWin does
-// know the real position: we load a tiny KWin script that pushes workspace.cursorPos to us over
-// the session D-Bus on every move.
+// On Wayland, Electron (native or through XWayland) sees the pointer only while it is over one of
+// its own windows. The overlay is click-through, so getCursorScreenPoint() stops changing. KWin
+// knows the real position. The app loads a small KWin script. On every move, the script sends
+// workspace.cursorPos to the app over the session D-Bus.
 import fs from 'fs';
 import path from 'path';
 import type { MessageBus } from 'dbus-next';
@@ -24,7 +24,7 @@ workspace.cursorPosChanged.connect(send);
 send();
 `;
 
-// Loaded lazily: dbus-next is only needed (and only works) on Linux.
+// The app loads dbus-next only when needed. It is necessary only on Linux, and it works only on Linux.
 const loadDbus = (): typeof import('dbus-next') => require('dbus-next');
 
 export class KWinCursor implements CursorSource {
@@ -37,7 +37,7 @@ export class KWinCursor implements CursorSource {
     return this.latest;
   }
 
-  /** Starts tracking (only created on KDE Wayland). Resolves true if KWin is feeding us positions. */
+  /** Starts the tracking. The app creates this class only on KDE Wayland. Resolves true if KWin sends positions. */
   async start(): Promise<boolean> {
     try {
       const dbus = loadDbus();
@@ -45,7 +45,7 @@ export class KWinCursor implements CursorSource {
       this.bus = bus;
       bus.on('error', (e: Error) => console.warn('D-Bus error:', e.message));
 
-      // Low-level handler: accepts whatever numeric types KWin's callDBus marshals (int or double).
+      // Low-level handler. It accepts each numeric type that callDBus of KWin sends (int or double).
       bus.addMethodHandler((msg: import('dbus-next').Message) => {
         if (msg.path !== OBJ_PATH || msg.interface !== IFACE || msg.member !== 'Move') return false;
         const [x, y] = msg.body.map(Number);
@@ -62,7 +62,7 @@ export class KWinCursor implements CursorSource {
       await this.scripting(bus, 'unloadScript', 's', [PLUGIN]).catch(() => {});
       const [id] = await this.scripting(bus, 'loadScript', 'ss', [file, PLUGIN]);
       if (id < 0) throw new Error('KWin refused to load the cursor script');
-      // Plasma 6 exposes /Scripting/ScriptN; Plasma 5 used /ScriptN.
+      // Plasma 6 uses the path /Scripting/ScriptN. Plasma 5 used /ScriptN.
       await kwinCall(bus, `/Scripting/Script${id}`, 'org.kde.kwin.Script', 'run')
         .catch(() => kwinCall(bus, `/${id}`, 'org.kde.kwin.Script', 'run'));
       console.log('Wayland: tracking cursor through KWin.');
@@ -74,7 +74,7 @@ export class KWinCursor implements CursorSource {
     }
   }
 
-  /** Unloads the KWin script. Resolves once done (or after a short timeout). */
+  /** Unloads the KWin script. Resolves when done, or after a short timeout. */
   stop(): Promise<void> {
     const bus = this.bus;
     if (!bus) return Promise.resolve();

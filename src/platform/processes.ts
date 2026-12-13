@@ -11,7 +11,7 @@ function run(cmd: string, args: string[]): Promise<string> {
   });
 }
 
-/** "pid ppid" lines -> pid -> parent pid. */
+/** Parses "pid ppid" lines into a map from pid to parent pid. */
 function parsePairs(text: string): Map<number, number> {
   const m = new Map<number, number>();
   for (const line of text.split(/\r?\n/)) {
@@ -30,7 +30,7 @@ abstract class BaseProcesses implements Processes {
       process.kill(pid, 0);
       return true;
     } catch (e) {
-      return (e as NodeJS.ErrnoException).code === 'EPERM';   // exists, just not ours
+      return (e as NodeJS.ErrnoException).code === 'EPERM';   // the process exists but belongs to another user
     }
   }
 
@@ -52,7 +52,7 @@ abstract class BaseProcesses implements Processes {
   }
 }
 
-/** Windows: one CIM query lists every process with its parent (about a second, so used rarely). */
+/** Process table for Windows. One CIM query lists every process with its parent. The query takes about 1 s, so the app uses it rarely. */
 class WindowsProcesses extends BaseProcesses {
   readonly name = 'powershell CIM';
   protected async table(): Promise<Map<number, number>> {

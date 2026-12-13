@@ -5,11 +5,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
   <link rel="stylesheet" href="usage.css">
   <style>
-    /* Mantine paints the body; the window itself must stay see-through around the panel. */
+    /* Mantine paints the body. The window must stay transparent around the panel. */
     html, body { margin: 0; background: transparent !important; overflow: hidden; }
-    /* Mantine's ScrollArea lays its content out as a table that grows to the widest line, so long
-       text pushed shortcuts and switches out of view instead of being cut with "…". Panels only
-       scroll vertically: make the content exactly as wide as the panel. */
+    /* The Mantine ScrollArea lays out its content as a table. The table grows to the widest line.
+       So long text pushed shortcuts and switches out of view, and was not cut with "…". Panels
+       scroll only vertically. So make the content exactly as wide as the panel. */
     .mantine-ScrollArea-viewport > div { display: block !important; min-width: 0 !important; width: 100%; }
   </style>
 </head>

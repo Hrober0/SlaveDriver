@@ -6,18 +6,19 @@ import type { BaseState } from './index';
 import { alive, createLayerWindow } from '../../core/layer-window';
 
 export interface TargetSelectorEvents {
-  /** Push fresh state (a window finished loading or was re-pinned). */
+  /** Sends the current state. Called when a window finishes loading or is pinned again. */
   requestState: () => void;
-  /** A selector window was closed by the user (e.g. Alt+F4). */
+  /** The user closed a selector window (for example, with Alt+F4). */
   cancelled: () => void;
 }
 
 /**
- * Drag-to-select the agent area.
+ * Lets the user drag a box to select the agent area.
  *
- * Linux can't flip a window between click-through/unfocusable and interactive (setFocusable is a
- * no-op there, and the input region doesn't reliably come back under XWayland/KWin). So target
- * selection gets its own normal windows, one per display, that take input from the start.
+ * On Linux, a window cannot change between click-through/unfocusable and interactive.
+ * setFocusable does nothing there. Under XWayland/KWin, the input region does not always come back.
+ * Thus the agent area selection uses its own normal windows, one per display. These windows take
+ * input from the start.
  */
 export class TargetSelector {
   private windows: BrowserWindow[] = [];
@@ -45,7 +46,7 @@ export class TargetSelector {
         this.events.requestState();
       });
       w.on('closed', () => {
-        // Closed some other way than close() (e.g. Alt+F4): treat as cancel.
+        // The window closed without close() (for example, with Alt+F4). This is a cancel.
         if (this.windows.includes(w)) this.events.cancelled();
       });
     }
@@ -72,8 +73,9 @@ export class TargetSelector {
   }
 
   /**
-   * A drag can start on one display and end on another: the window where it started keeps getting
-   * pointer events (with coordinates outside itself), and we mirror the box onto every display.
+   * Shows the drag box on all displays. A drag can start on one display and end on another one.
+   * The window where the drag started continues to get the pointer events, also with coordinates
+   * outside the window.
    */
   mirrorDrag(sender: WebContents, r: Rect | null): void {
     const global = r && this.toGlobal(sender, r);

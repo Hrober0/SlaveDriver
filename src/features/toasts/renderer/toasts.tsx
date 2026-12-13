@@ -1,5 +1,6 @@
-// Toast stack (React + Mantine, dark). Main says show/dismiss; this window animates cards in and
-// out, runs their timers (paused on hover) and reports its height so the window hugs the stack.
+// Toast stack (React + Mantine, dark). The main process sends show and dismiss. This window
+// animates the toasts in and out and runs their timers (paused on hover). It reports its height,
+// so that the window size fits the stack.
 import '@mantine/core/styles.css';
 import './toasts.css';
 import { Box, Button, CloseButton, Group, MantineProvider, Paper, Text, createTheme } from '@mantine/core';
@@ -44,7 +45,7 @@ function Toast({ item, onDismiss, onAction, onGone }: {
     <div
       className={`toast-wrap phase-${phase}`}
       onTransitionEnd={(e) => {
-        // The height collapse is the last transition of the exit.
+        // The height collapse is the last transition of the exit animation.
         if (phase === 'exit' && e.target === e.currentTarget && e.propertyName === 'grid-template-rows') onGone();
       }}
     >
@@ -97,7 +98,7 @@ function Stack() {
     sd.on<ToastMsg>(TOAST_CH.show, (msg) => {
       setItems((xs) => [...xs, { msg, phase: 'enter' }]);
       if (msg.sound) playChime(msg.tone === 'done' ? 'done' : 'question');
-      // Two frames: the card is laid out collapsed first, then transitions open.
+      // Two frames: the toast gets its layout collapsed first. Then it opens with a transition.
       requestAnimationFrame(() => requestAnimationFrame(() => {
         setItems((xs) => xs.map((x) => (x.msg.id === msg.id && x.phase === 'enter' ? { ...x, phase: 'shown' } : x)));
       }));
@@ -123,7 +124,7 @@ function Stack() {
     sd.send(TOAST_CH.closed, id);
   };
 
-  // Newest closest to the mascot: at the bottom when the stack sits above it.
+  // The newest toast is closest to the mascot. When the stack is above the mascot, the newest toast is at the bottom.
   const ordered = layout.side === 'above' ? items : [...items].reverse();
   return (
     <div className={`stack side-${layout.side}`}>

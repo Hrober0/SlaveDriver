@@ -3,13 +3,13 @@ import type { Feature, FeatureContext } from '../../core/feature';
 import { PanelWindow } from '../../core/panel-window';
 import type { HelpOpen } from './protocol';
 
-/** Groups whose rows come and go (one per open agent): described in one line instead. */
+/** Groups with rows that come and go (one row per open agent). The cheat sheet describes them in one line. */
 const TRANSIENT_GROUPS = new Set(['agents.windows']);
 
 /**
- * The cheat sheet: every command with its shortcut and what it does, plus mouse and palette keys.
- * Read-only; the palette is where commands are run. Opened by "Help: cheat sheet", F1 in the palette,
- * the tray or the mascot's right-click menu.
+ * The cheat sheet: each command with its shortcut and its function, and the mouse actions and palette keys.
+ * The cheat sheet is read-only. The palette runs the commands. These open the cheat sheet: "Help: cheat sheet",
+ * F1 in the palette, the tray, and the right-click menu of the mascot.
  */
 export const helpFeature: Feature = {
   id: 'help',

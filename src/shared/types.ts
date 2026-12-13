@@ -13,18 +13,18 @@ export interface WhipConfig {
   iterations: number;
 }
 
-/** Command id -> Electron accelerator. Empty string or null = not bound. */
+/** Map from command id to Electron accelerator. An empty string or null means no shortcut. */
 export type Shortcuts = Record<string, string | null>;
 
-/** Which features are on. Unknown ids are ignored; missing ids use the feature's default. */
+/** The features that are on. The app ignores unknown ids. A missing id uses the default of the feature. */
 export type FeatureFlags = Record<string, boolean>;
 
 export interface Config {
   version: number;
   shortcuts: Shortcuts;
-  /** Absolute screen rect in DIP, or null for the default (right 30% of the primary display). */
+  /** The agent area: absolute screen rect in DIP. Null means the default (right 30% of the primary display). */
   target: Rect | null;
-  /** true: you must hit the mascot. false: anywhere in the agent area counts. */
+  /** true: a hit must touch the mascot. false: a hit anywhere in the agent area counts. */
   whipTheMascot: boolean;
   speak: boolean;
   sound: boolean;
@@ -32,19 +32,19 @@ export interface Config {
   crackSpeed: number;
   hitCooldownMs: number;
   whip: WhipConfig;
-  /** Feature-owned sections (e.g. `agents`), keyed by feature id. */
+  /** Sections that belong to features (for example, `agents`). The key is the feature id. */
   [section: string]: unknown;
 }
 
-/** Messages are "<random first> <random second>". */
+/** Each message is "<random first> <random second>". */
 export interface Words {
   first: string[];
   second: string[];
 }
 
 /**
- * The one mascot shared by every window, in global screen coordinates. `hitAt` is Date.now() ms so
- * every renderer derives the same animation phase: hurt at `from`, then a hop to `to`.
+ * The one mascot that all windows share, in global screen coordinates. `hitAt` is Date.now() in ms,
+ * so every renderer calculates the same animation phase: hurt at `from`, then a hop to `to`.
  */
 export interface SharedMascot {
   from: Point;
@@ -52,7 +52,7 @@ export interface SharedMascot {
   hitAt: number;
 }
 
-/** What main pushes to every whip overlay window. Coordinates are global; `origin` is the window's. */
+/** The state that main sends to every overlay. Coordinates are global. `origin` is the rect of the window. */
 export interface RendererState {
   mode: Mode;
   target: Rect;
@@ -60,9 +60,9 @@ export interface RendererState {
   words: Words;
   config: Config;
   mascot: SharedMascot | null;
-  /** The mascot feature draws the resting mascot in its own window; overlays only draw its hop. */
+  /** The mascot feature draws the resting mascot in its own window. The overlays draw only its hop. */
   mascotWindow: boolean;
   origin: Rect;
-  /** This overlay has the cursor (only it simulates/draws the whip). */
+  /** True if this overlay has the cursor. Only this overlay simulates and draws the whip. */
   active: boolean;
 }

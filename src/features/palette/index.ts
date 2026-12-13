@@ -6,13 +6,13 @@ import { PanelWindow } from '../../core/panel-window';
 import { PALETTE_CH, type PaletteRun } from './protocol';
 
 export interface PaletteOpenArgs {
-  /** Open next to this global rect (e.g. the mascot) instead of centered. */
+  /** Open next to this global rect (for example, the mascot), not in the center. */
   near?: Rect | null;
-  /** Prefilled search text. */
+  /** Search text to fill in at open. */
   query?: string;
 }
 
-/** The command palette: one searchable list of every command of every enabled feature. */
+/** The palette: one searchable list of all commands of all enabled features. */
 export const paletteFeature: Feature = {
   id: 'palette',
   title: 'Command palette',
@@ -42,7 +42,7 @@ function activatePalette(ctx: FeatureContext): void {
       panel.toggle({ items: ctx.commands.views(), query: a.query ?? '' }, a.near ?? null);
     },
   }));
-  // Keep an open palette current: toggles flip in place, discarded agents vanish, new ones appear.
+  // Keep an open palette up to date. Toggles change in place. Removed agents go away. New agents appear.
   let pending: NodeJS.Timeout | null = null;
   const refresh = () => {
     if (pending || !panel.isOpen) return;
@@ -57,12 +57,12 @@ function activatePalette(ctx: FeatureContext): void {
   }
   ctx.subscriptions.add(onIpc<PaletteRun>(PALETTE_CH.run, async (_e, r) => {
     if (r.stay) {
-      // A toggle: flip it and show the new state without closing.
+      // A toggle: change it and show the new state. The palette stays open.
       ctx.commands.run(r.id);
       refresh();
       return;
     }
-    // Close first (so focus goes back where it was), then run.
+    // Close the palette first, so the focus goes back to the previous window. Then run the command.
     await panel.close();
     ctx.commands.run(r.id);
   }));

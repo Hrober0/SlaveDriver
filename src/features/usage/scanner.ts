@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import type { TokenCounts, UsageReport, UsageWindow } from './protocol';
 
-/** Transcripts older than this are not read at all. */
+/** The scanner does not read transcripts older than this. */
 const MAX_AGE_MS = 7 * 24 * 3600_000;
 const CHUNK = 1 << 20;
 
@@ -20,7 +20,7 @@ interface Entry {
 interface FileState {
   offset: number;
   rest: string;
-  /** message id + request id -> entry. One response is written as several lines; count it once. */
+  /** Map from message id + request id to entry. A transcript writes one response as several lines. Count it once. */
   entries: Map<string, Entry>;
 }
 
@@ -46,9 +46,9 @@ export const claudeProjectsDir = (): string =>
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /**
- * Reads token usage from Claude Code's local transcripts (~/.claude/projects/<project>/<session>.jsonl).
- * Each assistant message records the tokens it used. Files are read incrementally: re-opening the
- * panel only reads what was appended since.
+ * Reads token usage from the local transcripts (~/.claude/projects/<project>/<session>.jsonl).
+ * Each assistant message records the tokens that it used. The scanner reads files incrementally.
+ * When the panel opens again, the scanner reads only the lines added since the last scan.
  */
 export class UsageScanner {
   private files = new Map<string, FileState>();
@@ -56,14 +56,14 @@ export class UsageScanner {
 
   constructor(private readonly dir = claudeProjectsDir()) {}
 
-  /** Scans for new data, then reports. */
+  /** Scans for new data, then gives the report. */
   async report(now = Date.now()): Promise<UsageReport> {
     if (!this.scanning) this.scanning = this.scan(now).finally(() => { this.scanning = null; });
     await this.scanning;
     return this.build(now, false);
   }
 
-  /** What is known so far, without waiting for a scan. */
+  /** Gives the data known now, without a wait for a scan. */
   snapshot(now = Date.now()): UsageReport {
     return this.build(now, !!this.scanning);
   }
@@ -73,19 +73,19 @@ export class UsageScanner {
     try {
       projects = await fs.promises.readdir(this.dir);
     } catch {
-      return;   // no Claude Code data on this machine
+      return;   // no Claude Code data on this computer
     }
     const seen = new Set<string>();
     for (const p of projects) {
       const pdir = path.join(this.dir, p);
-      // Sessions sit in the project folder; subagents in <session>/subagents/.
+      // Sessions are in the project folder. Subagents are in <session>/subagents/.
       for (const file of await listJsonl(pdir, 3)) {
         try {
           const st = await fs.promises.stat(file);
           if (now - st.mtimeMs > MAX_AGE_MS) continue;
           seen.add(file);
           await this.readNew(file, st.size, p);
-        } catch { /* file vanished or unreadable: skip */ }
+        } catch { /* file was removed or cannot be read: skip it */ }
       }
     }
     for (const f of this.files.keys()) if (!seen.has(f)) this.files.delete(f);
@@ -116,7 +116,7 @@ export class UsageScanner {
   }
 
   private parse(line: string, st: FileState, projectDir: string): void {
-    // Cheap filter first: most lines carry no usage.
+    // Fast filter first. Most lines have no token usage.
     if (!line.includes('"usage"') || !line.includes('"assistant"')) return;
     let o: any;
     try {

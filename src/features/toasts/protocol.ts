@@ -16,17 +16,17 @@ export interface ToastMsg {
   id: string;
   tone: ToastTone;
   title: string;
-  /** Small line above the title, e.g. "Claude Code · VS Code". */
+  /** A small line above the title, for example "Claude Code · VS Code". */
   source?: string;
   text: string;
-  /** Label of the main button (e.g. "Open"); clicking the card does the same. */
+  /** The label of the main button (for example "Open"). A click on the toast does the same. */
   action?: string;
-  /** Auto-dismiss after this long; 0 = stays until handled. */
+  /** The toast closes automatically after this time. 0 = the toast stays until handled. */
   durationMs: number;
   sound: boolean;
 }
 
-/** Which way the stack grows: newest toast is always closest to the anchor (the mascot). */
+/** The direction in which the stack grows. The newest toast is always closest to the anchor (the mascot). */
 export interface ToastLayout {
   side: 'above' | 'below';
 }

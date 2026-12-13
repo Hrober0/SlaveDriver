@@ -4,7 +4,7 @@ import type { WhipApi } from '../../../shared/ipc';
 const MIN_TARGET_PX = 20;
 const FLASH_MS = 350;
 
-/** Dashed "AGENT" outline shown while whipping (if enabled), flashing red on a hit. */
+/** Draws the dashed "AGENT" outline of the agent area in whip mode (if enabled). The outline flashes red on a hit. */
 export function drawTargetOutline(
   ctx: CanvasRenderingContext2D, target: Rect, opts: { flash: number; fillOnFlash: boolean },
 ): void {
@@ -25,7 +25,7 @@ export function drawTargetOutline(
   ctx.restore();
 }
 
-/** 1 right after a hit, fading to 0. */
+/** Returns 1 immediately after a hit. The value then decreases to 0. */
 export const hitFlash = (now: number, hitAt: number): number => Math.max(0, 1 - (now - hitAt) / FLASH_MS);
 
 interface Drag {
@@ -38,8 +38,8 @@ const dragRect = (d: Drag): Rect => ({
 });
 
 /**
- * Drag-to-select the agent area. The drag lives in the window it started in; every window
- * (including this one) draws the box main mirrors back to it.
+ * Lets the user drag a box to select the agent area. The drag stays in the window where it started.
+ * The main process sends the box back to all windows (this one too). Each window draws that box.
  */
 export class TargetPicker {
   private drag: Drag | null = null;
@@ -98,7 +98,7 @@ export class TargetPicker {
 
   private onDown(e: PointerEvent): void {
     if (!this.enabled || e.button !== 0) return;
-    // Keep receiving events even when the drag leaves this display.
+    // This window continues to get the events when the drag leaves this display.
     this.canvas.setPointerCapture(e.pointerId);
     this.drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY };
     this.api.dragUpdate(dragRect(this.drag));

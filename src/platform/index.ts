@@ -1,5 +1,5 @@
-// Picks the platform implementations once at startup. Everything OS- or desktop-specific is behind
-// these services; the rest of the app never checks process.platform.
+// This file picks the platform implementations once at startup. All code that is specific to an
+// OS or a desktop is behind these services. The rest of the app never checks process.platform.
 import { app } from 'electron';
 import path from 'path';
 import { CompositeCursor, type CursorSource } from './cursor/cursor-source';
@@ -17,17 +17,17 @@ export type { PlatformInfo } from './info';
 
 /** Command-line switches and app settings that must be applied before the app is ready. */
 export function prepareApp(info: PlatformInfo = detectPlatform()): void {
-  // Let sounds play without a user gesture (crack, chimes).
+  // Sounds (crack, chimes) can play without a user gesture.
   app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
   if (info.os === 'linux') {
-    // Real transparency needs this (and a running compositor).
+    // Real transparency needs this switch. It also needs a running compositor.
     app.commandLine.appendSwitch('enable-transparent-visuals');
   }
   if (info.display === 'wayland') {
-    // Global shortcuts through the desktop portal where the desktop offers it (KDE does).
+    // Shortcuts go through the desktop portal if the desktop has one. KDE has one.
     app.commandLine.appendSwitch('enable-features', 'GlobalShortcutsPortal');
   }
-  // Windows toasts need an app id.
+  // System notifications on Windows need an app id.
   if (info.os === 'windows') app.setAppUserModelId('SlaveDriver');
 }
 
@@ -38,7 +38,7 @@ export function createPlatform(userData: string, info: PlatformInfo = detectPlat
   let cursorName = 'electron';
 
   if (info.display === 'wayland' && info.desktop === 'kde') {
-    // KWin knows the real pointer position and pushes it to us over D-Bus.
+    // KWin knows the real pointer position. KWin sends it to the app over D-Bus.
     const kwin = new KWinCursor(path.join(userData, 'kwin'));
     sources.push(kwin);
     helpers.push({ start: async () => (kwinActive = await kwin.start()), stop: () => kwin.stop() });
@@ -46,7 +46,7 @@ export function createPlatform(userData: string, info: PlatformInfo = detectPlat
   } else if (info.display === 'wayland') {
     cursorName = 'electron + window hints (Wayland: pointer only visible over our windows)';
   }
-  // Under Wayland Electron only sees the pointer over its own windows, unless a helper (KWin) runs.
+  // Under Wayland, Electron sees the pointer only over its own windows. A helper (KWin) removes this limit.
   const cursor = new CompositeCursor(cursorName, sources, () => info.display !== 'wayland' || kwinActive);
 
   const platform: Platform = {

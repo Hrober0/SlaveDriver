@@ -6,11 +6,17 @@ export interface RegistryEvents {
   alert(a: AgentAlert): void;
 }
 
-/** What every agent is doing, built from the event stream. */
+/** The state of every agent, built from the stream of agent events. */
 export class AgentRegistry {
   private agents = new Map<string, AgentInfo>();
 
   constructor(private readonly events: RegistryEvents, private readonly forgetAfterMs: () => number) {}
+
+  /** Puts back agents saved before a restart of the app. Agents that are known already stay as they are. */
+  restore(list: AgentInfo[]): void {
+    for (const a of list) if (a && typeof a.id === 'string' && !this.agents.has(a.id)) this.agents.set(a.id, a);
+    if (list.length) this.changed();
+  }
 
   list(): AgentInfo[] {
     return [...this.agents.values()].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -24,13 +30,13 @@ export class AgentRegistry {
     const key = `${e.source}:${e.sessionId}`;
     const prev = this.agents.get(key);
     if (e.type === 'session-end') {
-      // Kept (as 'ended') while its editor window is open, so you can still jump back to it.
+      // The agent stays (as 'ended') while its editor window is open. So the user can still jump back to it.
       if (!prev) return;
       this.agents.set(key, { ...prev, status: 'ended', unread: false, updatedAt: now });
       this.changed();
       return;
     }
-    // Claude Code re-notifies after a minute of idling; the "done" already told the user.
+    // Claude Code sends a notification again after one minute idle. The "done" already informed the user.
     if (e.type === 'attention' && e.reason === 'idle_prompt' && prev && prev.status !== 'working') return;
 
     const project = e.project ?? prev?.project;
@@ -86,26 +92,26 @@ export class AgentRegistry {
     if (any) this.changed();
   }
 
-  /** Records which editor window process the agent runs in (see AgentInfo.windowPid). */
+  /** Records the window process that the agent runs in (see AgentInfo.windowPid). */
   setWindow(id: string, pid: number): void {
     const a = this.agents.get(id);
     if (a) a.windowPid = pid;
   }
 
-  /** Removes one agent from the list. It comes back with its next event. */
+  /** Removes one agent from the list. The agent comes back with its next agent event. */
   discard(id: string): void {
     if (this.agents.delete(id)) this.changed();
   }
 
-  /** Drops agents that finished, ended or went quiet. */
+  /** Removes agents that finished, ended or became idle. */
   forgetIdle(): void {
     for (const [k, a] of this.agents) if (a.status !== 'working' && a.status !== 'waiting') this.agents.delete(k);
     this.changed();
   }
 
   /**
-   * Drops agents whose editor window closed. Agents without a known window are dropped after
-   * `forgetAfter` of silence instead. Returns whether anything changed.
+   * Removes agents whose editor window closed. An agent without a known editor window is removed
+   * after `forgetAfter` without agent events instead. Returns true if something changed.
    */
   sweep(alive: (pid: number) => boolean, now = Date.now()): boolean {
     const cutoff = now - this.forgetAfterMs();

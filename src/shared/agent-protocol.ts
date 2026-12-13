@@ -1,71 +1,74 @@
 /**
  * SlaveDriver Agent Event Protocol, v1.
  *
- * Any coding agent can report what it is doing by POSTing one of these as JSON to
+ * Any coding agent can report its work. It sends one agent event as JSON with POST to
  *   http://127.0.0.1:<port>/v1/events      with header  Authorization: Bearer <token>
- * Port and token are in the discovery file `~/.slavedriver/agent-bus.json` (rewritten at every
- * start; missing while SlaveDriver is not running). `GET /v1/health` answers without a token.
+ * The port and the token are in the discovery file `~/.slavedriver/agent-bus.json`. The app writes
+ * this file again at every start. The file does not exist while the app is not running.
+ * `GET /v1/health` answers without a token.
  *
- * SlaveDriver only speaks this neutral protocol. Each agent tool gets a small adapter that maps its
- * own hook payloads onto it (see hooks/claude-code.js), so supporting another agent never touches
- * the app. Keep hooks/claude-code.js in step with this file: it is plain JS so it runs without a build.
+ * The app understands only this neutral protocol. Each agent tool gets a small adapter. The adapter
+ * turns the hook data of its tool into agent events (see hooks/claude-code.js). So support for
+ * another agent tool never changes the app. Keep hooks/claude-code.js the same as this file. The
+ * adapter is plain JS, so it runs without a build.
  */
 export const AGENT_PROTOCOL_VERSION = 1;
 
 export type AgentEventType =
-  /** A session opened. */
+  /** A session started. */
   | 'session-start'
-  /** The agent got a prompt and is busy. */
+  /** The agent got a prompt and works on it. */
   | 'working'
-  /** The agent is blocked on the user: a permission prompt, or idle waiting for input. */
+  /** The agent cannot continue without the user: a permission prompt, or the agent is idle and waits for input. */
   | 'attention'
-  /** The agent asked the user a question (or wants a plan approved). */
+  /** The agent asked the user a question, or wants the user to approve a plan. */
   | 'question'
   /** The agent finished its turn. */
   | 'done'
-  /** The session closed. */
+  /** The session ended. */
   | 'session-end';
 
 export interface AgentHost {
   /**
-   * Where the agent runs: 'vscode', 'cursor', 'windsurf', 'terminal', ... The app maps this to the
-   * editor command that brings the window to the front (config.json `agents.editors`); senders
-   * never pass a command line.
+   * The program that the agent runs in: 'vscode', 'cursor', 'windsurf', 'terminal', and others.
+   * The app maps this value to the editor command that brings the editor window to the front
+   * (config.json `agents.editors`). A sender never sends a command line.
    */
   app?: string;
   /**
-   * The editor's main process id (VS Code: VSCODE_PID). With `AgentEvent.pid` it lets the app find
-   * the agent's own editor window process and keep the agent listed while that window is open.
+   * The id of the main process of the editor (VS Code: VSCODE_PID). With `AgentEvent.pid`, the app
+   * can find the window process of the agent. The app keeps the agent in the list while that
+   * editor window is open.
    */
   pid?: number;
 }
 
 export interface AgentEvent {
   v: 1;
-  /** Which agent tool sent it: 'claude-code', 'codex', ... */
+  /** The agent tool that sent the agent event: 'claude-code', 'codex', and others. */
   source: string;
-  /** Stable per conversation; events with the same id update one agent entry. */
+  /** Stays the same for one conversation. Agent events with the same id update one agent entry. */
   sessionId: string;
   type: AgentEventType;
   /** Project root directory. */
   project?: string;
-  /** Display name; defaults to the project folder name. */
+  /** Display name. The default is the name of the project folder. */
   title?: string;
-  /** Short human text: the question, the permission asked for, the last answer. */
+  /** Short text for the user: the question, the requested permission, or the last answer. */
   message?: string;
-  /** Finer cause, e.g. Claude Code's notification type: 'permission_prompt', 'idle_prompt'. */
+  /** More exact cause, for example the Claude Code notification type: 'permission_prompt', 'idle_prompt'. */
   reason?: string;
   host?: AgentHost;
-  /** ms since epoch, sender's clock. */
+  /** Time in ms since the epoch, from the clock of the sender. */
   ts?: number;
   /**
-   * Process id of the sender (e.g. the hook script). It must still be running while it waits for the
-   * HTTP reply: the app may look up its process ancestry before answering.
+   * Process id of the sender (for example, the hook script). The sender must keep running while it
+   * waits for the HTTP reply. The app can look up the parent processes of the sender before it answers.
    */
   pid?: number;
 }
 
-/** 'ended': the session closed; still listed while its editor window is open, or until discarded. */
+/** 'ended': the session ended. The agent stays in the list while its editor window is open, or until the user removes it. */
 export type AgentStatus = 'idle' | 'working' | 'waiting' | 'done' | 'ended';
 
 /** One agent as the app tracks it. */
@@ -75,13 +78,13 @@ export interface AgentInfo {
   title: string;
   project?: string;
   status: AgentStatus;
-  /** Why it is waiting / what it said last. */
+  /** The reason why the agent waits, or the last text of the agent. */
   message?: string;
   host?: AgentHost;
   updatedAt: number;
-  /** Something happened the user has not looked at yet. */
+  /** True if something happened that the user did not look at yet. */
   unread: boolean;
-  /** The editor window's process (VS Code: its extension host), when known. Listed while it runs. */
+  /** The window process of the editor window (VS Code: its extension host), if known. The agent stays in the list while this process runs. */
   windowPid?: number;
 }
 
@@ -98,7 +101,7 @@ const pid = (v: unknown): number | undefined =>
 const str = (v: unknown, max: number): string | undefined =>
   typeof v === 'string' && v.length ? v.slice(0, max) : undefined;
 
-/** Validates untrusted input. Returns null if it is not a usable event. */
+/** Validates untrusted input. Returns null if the input is not a usable agent event. */
 export function parseAgentEvent(raw: unknown): AgentEvent | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;

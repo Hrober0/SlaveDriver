@@ -1,4 +1,4 @@
-// Token usage panel (React + Mantine, dark).
+// Usage panel (React + Mantine, dark).
 import '@mantine/core/styles.css';
 import { Badge, Box, Group, MantineProvider, Paper, Progress, SegmentedControl, SimpleGrid, Stack, Text, createTheme } from '@mantine/core';
 import { useEffect, useRef, useState } from 'react';
@@ -8,7 +8,7 @@ import { USAGE_UPDATE, type PlanLimits, type UsageReport, type UsageWindow } fro
 
 const theme = createTheme({ primaryColor: 'orange', defaultRadius: 'md', fontFamily: 'system-ui, "Segoe UI", sans-serif' });
 
-/** 1234567 -> "1.2M" */
+/** Formats a number: 1234567 -> "1.2M" */
 const fmt = (n: number): string =>
   n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}k` : String(n);
 
@@ -74,7 +74,7 @@ const resetIn = (at: number): string => {
 
 const limitColor = (p: number) => (p >= 90 ? 'red' : p >= 70 ? 'yellow' : 'green');
 
-/** Plan limits from the Claude account, like Claude Code's /usage. */
+/** Plan limits from the Claude account, as /usage of Claude Code shows them. */
 function Limits({ l }: { l: PlanLimits | undefined }) {
   if (l === undefined) return <Text size="xs" c="dimmed" mb="md">Loading plan limits…</Text>;
   if (!l.ok) return l.reason === 'off' ? null : <Text size="xs" c="dimmed" mb="md">Plan limits: {l.reason}</Text>;

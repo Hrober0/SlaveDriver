@@ -3,7 +3,7 @@ import path from 'path';
 import type { Command } from '../core/commands';
 import type { AppServices, FeatureHost } from '../core/feature';
 
-/** Commands that belong to the app itself rather than to a feature. */
+/** The commands of the app itself. They do not belong to a feature. */
 export function appCommands(s: AppServices, features: FeatureHost, featuresFile: string, reload: () => void): Command[] {
   return [
     {

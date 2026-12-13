@@ -1,12 +1,12 @@
-// Keeps OS-specific code inside src/platform/ and tests platform detection.
-// Run by `npm run check`.
+// Keeps OS-specific code in the platform layer (src/platform/, RULES.md P1). Tests platform detection.
+// `npm run check` runs this script.
 import { build } from 'esbuild';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
 import os from 'os';
 
-// Things that differ between operating systems and must go through the Platform services.
+// APIs that differ between operating systems. Code must use the platform layer for them.
 const FORBIDDEN = [
   [/process\.platform/, 'process.platform (use platform.info)'],
   [/\b(XDG_[A-Z_]+|WAYLAND_DISPLAY)\b/, 'desktop env variables (use platform.info)'],
@@ -35,7 +35,7 @@ for (const file of files('src')) {
   });
 }
 
-// Platform detection: pure function, test it for every system we claim to support.
+// Platform detection is a pure function. Test it for each supported system.
 const out = join(os.tmpdir(), `sd-platform-info-${process.pid}.mjs`);
 await build({ entryPoints: ['src/platform/info.ts'], outfile: out, bundle: true, format: 'esm', platform: 'node', logLevel: 'error' });
 const { detectPlatform } = await import(pathToFileURL(out).href);

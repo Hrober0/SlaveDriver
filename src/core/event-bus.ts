@@ -4,24 +4,25 @@ import type { SharedMascot } from '../shared/types';
 import type { Disposable } from './disposable';
 
 /**
- * Everything features tell each other. Features never import each other: they publish here and
- * whoever is enabled listens. Add a key when a new feature has something to say.
+ * All messages between features. A feature never imports another feature. A feature emits a
+ * message on the event bus. The features that are on listen. Add a key when a new feature has a
+ * new message.
  */
 export interface AppEvents {
-  /** config.json was (re)loaded or changed. */
+  /** The app loaded config.json again, or config.json changed. */
   'config:changed': void;
   /** A feature was switched on or off. */
   'features:changed': void;
-  /** Command titles/checkmarks may have changed: tray and menus rebuild. */
+  /** Command titles or checkmarks can have changed. The tray menu and the other menus build again. */
   'commands:changed': void;
   'area:changed': Rect;
   'mascot:changed': SharedMascot;
-  /** The whip overlay is drawn (true) or holstered (false). */
+  /** The overlay shows the whip (true) or does not show it (false). */
   'whip:changed': boolean;
   'agents:changed': AgentInfo[];
-  /** An agent needs the user: finished, asked a question, waits for permission. */
+  /** An agent needs the user: it finished, asked a question, or waits for permission. */
   'agents:alert': AgentAlert;
-  /** A short message for the user: a toast, or a system notification when toasts are off. */
+  /** A short message for the user. It shows as a toast, or as a system notification when the toasts feature is off. */
   'notify': Notice;
 }
 
@@ -33,7 +34,7 @@ export interface Notice {
 
 type Handler<T> = (value: T) => void;
 
-/** A small typed pub/sub. Handler errors are logged, never thrown at the emitter. */
+/** The event bus: a small typed publish/subscribe channel. Handler errors go to the log. The emitter never gets them. */
 export class EventBus<E extends object = AppEvents> {
   private handlers = new Map<keyof E, Set<Handler<never>>>();
 

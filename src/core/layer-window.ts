@@ -3,18 +3,18 @@ import path from 'path';
 import type { WindowPlacer } from '../platform/types';
 
 export interface LayerWindowOptions {
-  /** Click-through, never focusable (the whip overlay). Otherwise a normal window taking input. */
+  /** true: the window is click-through and never gets focus (the overlay). false: a normal window that takes input. */
   clickThrough: boolean;
-  /** Called each time the window has been (re)pinned to its display. */
+  /** Called each time the window is pinned (again) to its display. */
   onPinned: () => void;
   placer: WindowPlacer;
 }
 
-// Built files live next to each other in dist/.
+// The built files are next to each other in dist/.
 const PRELOAD = path.join(__dirname, 'preload.js');
 const PAGE = path.join(__dirname, 'overlay.html');
 
-/** A frameless, transparent, always-on-top window covering exactly one display. */
+/** A window that covers exactly one display. The window has no frame, is transparent and is always on top. */
 export function createLayerWindow(display: Display, opts: LayerWindowOptions): BrowserWindow {
   const win = new BrowserWindow({
     ...display.bounds,
@@ -33,7 +33,7 @@ export function createLayerWindow(display: Display, opts: LayerWindowOptions): B
       preload: PRELOAD,
       contextIsolation: true,
       nodeIntegration: false,
-      // The whip overlay must keep animating while unfocused.
+      // The overlay must continue to animate while it does not have focus.
       backgroundThrottling: !opts.clickThrough,
     },
   });

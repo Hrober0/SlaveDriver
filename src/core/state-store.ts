@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 
 /**
- * Small runtime state the app remembers between runs (where the mascot sits, ...). Unlike
- * config.json it is not meant to be edited by hand. Writes are debounced.
+ * state.json: small state that the app remembers between runs (mascot position, ...). This file is
+ * not for edits by hand (config.json is). Writes are debounced.
  */
 export class StateStore {
   private data: Record<string, unknown> = {};
@@ -12,7 +12,7 @@ export class StateStore {
   constructor(private readonly filePath: string) {
     try {
       this.data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    } catch { /* first run or unreadable: start empty */ }
+    } catch { /* first run or file cannot be read: start empty */ }
   }
 
   get<T>(key: string): T | undefined {

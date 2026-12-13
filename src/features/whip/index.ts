@@ -7,15 +7,16 @@ import { onIpc } from '../../core/ipc';
 import { OverlayManager } from './overlay-manager';
 import { TargetSelector } from './target-selector';
 
-// The picker ignores drags smaller than this (accidental clicks).
+// The agent area picker ignores drags smaller than this. Such drags are usually accidental clicks.
 const MIN_TARGET_PX = 20;
 
-/** Renderer state before the per-window fields (`origin`, `active`) are filled in. */
+/** Renderer state without the per-window fields (`origin`, `active`). */
 export type BaseState = Omit<RendererState, 'origin' | 'active'>;
 
 /**
- * The whip: click-through overlays with a physics whip on the cursor, plus the drag-a-box agent
- * area picker (it shares the overlay page). Mode machine: 'off' | 'whip' | 'target'.
+ * The whip feature. The overlays draw a physics whip on the cursor. The feature also contains the
+ * agent area picker: the user drags a box around the agent area. The picker uses the overlay page.
+ * Modes: 'off' | 'whip' | 'target' ('target' is the agent area picker).
  */
 export const whipFeature: Feature = {
   id: 'whip',
@@ -107,7 +108,7 @@ class WhipController {
       this.overlays.hide();
       if (next === 'target') this.selector.open();
     }
-    // The selector windows request state themselves once they have loaded.
+    // The selector windows request the state themselves after they load.
     if (next !== 'target') this.sendState();
     if (wasWhip !== (next === 'whip')) this.ctx.bus.emit('whip:changed', next === 'whip');
     this.ctx.bus.emit('commands:changed');
@@ -136,7 +137,7 @@ class WhipController {
     this.selector.sendState(base);
   }
 
-  /** Displays were added/removed/rearranged: rebuild the overlays. */
+  /** Rebuilds the overlays after displays are added, removed or moved. */
   private onDisplaysChanged(): void {
     if (!this.overlays.layoutChanged()) return;
     this.overlays.create();
@@ -152,14 +153,15 @@ class WhipController {
       if (!g) return;
       this.leaveTarget();
       this.ctx.area.set(g);
-      // A new area: send the mascot there.
+      // The agent area is new. Send the mascot to it.
       this.ctx.mascot.respawn();
     }));
     s.add(onIpc<Rect | null>(IPC.dragUpdate, (e, r) => {
       if (this.mode === 'target') this.selector.mirrorDrag(e.sender, r);
     }));
     s.add(onIpc(IPC.cancelTarget, () => this.cancelTarget()));
-    // The active overlay saw the whip tip hit the mascot: start its hurt + hop, shown everywhere.
+    // The active overlay found a hit on the mascot. Start the hurt and hop animation of the mascot.
+    // All windows show the animation.
     s.add(onIpc(IPC.mascotHit, () => { this.ctx.mascot.hit(); }));
   }
 }

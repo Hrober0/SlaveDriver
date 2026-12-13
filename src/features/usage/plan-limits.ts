@@ -6,24 +6,25 @@ import type { PlanLimit, PlanLimits } from './protocol';
 /*
  * WHY THIS READS YOUR CLAUDE LOGIN
  *
- * Token counts come from local transcripts (scanner.ts), but the plan limits Claude Code's /usage
- * shows ("5-hour limit: 42% used, resets 23:00") are not stored on this computer: only Anthropic's
- * servers know them. The only way to get them is to ask the server as you, with the OAuth access
- * token Claude Code saved when you logged in (~/.claude/.credentials.json). The user explicitly
- * allowed this; it can be switched off with config.json `usage.planLimits: false`.
+ * Token usage comes from the local transcripts (scanner.ts). The plan limits are different. Claude
+ * Code shows them in /usage ("5-hour limit: 42% used, resets 23:00"). They are not stored on this
+ * computer. Only the Anthropic servers know them. The only way to get them is to ask the server as
+ * the user. The request uses the OAuth access token that Claude Code saved at login
+ * (~/.claude/.credentials.json). The user explicitly allowed this. To switch it off, set
+ * config.json `usage.planLimits: false`.
  *
  * What this code does and does not do with the token:
- *  - reads it from disk only when the usage panel opens (at most once a minute, see CACHE_MS);
- *  - sends it only to api.anthropic.com, over HTTPS, in the Authorization header;
- *  - never logs it, stores it, shows it or passes it to a window;
- *  - never refreshes it: Claude Code owns the login, and refreshing here would rotate the refresh
- *    token and log Claude Code out. If it has expired we say so and Claude Code renews it on its
- *    next request.
+ *  - It reads the token from disk only when the usage panel opens (at most once a minute, see CACHE_MS).
+ *  - It sends the token only to api.anthropic.com, over HTTPS, in the Authorization header.
+ *  - It never logs, stores or shows the token, and never gives it to a window.
+ *  - It never refreshes the token. Claude Code owns the login. A refresh here would rotate the
+ *    refresh token and log Claude Code out. If the token has expired, the panel says so. Claude
+ *    Code renews the token on its next request.
  *
- * Caveat: /api/oauth/usage is not a documented public API. It is what Claude Code itself calls;
- * its shape may change, so parsing below is defensive and failures only hide the limits section.
- * On macOS Claude Code keeps the login in the Keychain instead of this file; there the section
- * just says the login was not found.
+ * Caveat: /api/oauth/usage is not a documented public API. Claude Code itself calls it. Its shape
+ * can change, so the parsing below is defensive. A failure only hides the plan limits section.
+ * On macOS, Claude Code keeps the login in the Keychain, not in this file. There, the section
+ * only says that the app did not find the login.
  */
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
@@ -42,7 +43,7 @@ const LABELS: Record<string, string> = {
 const credentialsFile = (): string =>
   path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), '.credentials.json');
 
-/** Only the access token and its expiry are taken from the file; nothing else is kept. */
+/** Reads only the access token and its expiry time from the file. It keeps nothing else. */
 async function readAccessToken(): Promise<{ token: string; expiresAt?: number } | string> {
   let raw: string;
   try {
@@ -61,7 +62,7 @@ async function readAccessToken(): Promise<{ token: string; expiresAt?: number } 
 
 const humanize = (k: string): string => LABELS[k] ?? k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
 
-/** Every `{ utilization: number, resets_at?: string }` entry of the answer, whatever its key. */
+/** Returns every `{ utilization: number, resets_at?: string }` entry of the answer, with any key. */
 function parse(body: unknown): PlanLimit[] {
   if (!body || typeof body !== 'object') return [];
   const out: PlanLimit[] = [];

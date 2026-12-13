@@ -12,7 +12,7 @@ import {
 import { MASCOT_DEFAULTS, type MascotConfig } from './behavior';
 
 
-// Window sizes. The mascot's center sits at `anchor` inside the window.
+// Window sizes. The center of the mascot is at `anchor` in the window.
 const COMPACT = { w: 150, h: 140, ax: 75, ay: 80 };
 const TICK_MS = 16;
 const CLICK_SLOP_PX = 5;
@@ -20,7 +20,7 @@ const FLING_MIN_SPEED = 1100;  // px/s at release
 const FLING_FRICTION = 3.2;    // 1/s
 const EDGE_MARGIN = 30;
 const HIDDEN_KEY = 'mascotHidden';
-/** Commands with at least this priority are "urgent": shown on top of the mascot menu. */
+/** A command with this priority or higher is "urgent". Urgent commands show at the top of the mascot menu. */
 const URGENT_PRIORITY = 100;
 
 const MASCOT_MENU = [
@@ -41,7 +41,7 @@ export const mascotFeature: Feature = {
 
 interface Press {
   cursor: Point;
-  grab: Point;     // cursor - pos at press
+  grab: Point;     // cursor minus pos at the press
   dragging: boolean;
 }
 
@@ -67,7 +67,7 @@ class MascotWindowController {
     this.bindIpc();
 
     s.add(ctx.bus.on('mascot:changed', (m) => {
-      if (this.press?.dragging || this.flinging) return;   // we are the one moving it
+      if (this.press?.dragging || this.flinging) return;   // this window moves the mascot now
       this.pos = m.to;
       this.layout();
       this.send(MASCOT_CH.model, this.modelMsg());
@@ -94,8 +94,18 @@ class MascotWindowController {
       animate: true,
     });
     this.win = win;
+    // The window is larger than the mascot. Its empty part lets clicks through to the windows
+    // below. The page reports when the pointer is over the mascot (MASCOT_CH.hit).
+    this.setClickThrough(true);
     win.once('ready-to-show', () => { if (!win.isDestroyed()) win.showInactive(); });
     win.on('closed', () => { if (this.win === win) this.win = null; });
+  }
+
+  /** Sets click-through for the empty part of the window. Only on platforms that still see the pointer there. */
+  private setClickThrough(on: boolean): void {
+    if (!this.ctx.platform.windows.forwardsPointer || !this.win || this.win.isDestroyed()) return;
+    if (!on || this.press) this.win.setIgnoreMouseEvents(false);
+    else this.win.setIgnoreMouseEvents(true, { forward: true });
   }
 
   private destroy(): void {
@@ -131,7 +141,7 @@ class MascotWindowController {
     return { mascot: this.ctx.mascot.state, origin: { x: b.x, y: b.y } };
   }
 
-  /** Keeps the mascot's center inside some display's work area. */
+  /** Keeps the center of the mascot in the work area of a display. */
   private clampToScreen(p: Point): Point {
     const wa = screen.getDisplayNearestPoint({ x: Math.round(p.x), y: Math.round(p.y) }).workArea;
     return {
@@ -155,8 +165,9 @@ class MascotWindowController {
     s.add(onIpc(MASCOT_CH.press, (e) => { if (fromMe(e)) this.onPress(); }));
     s.add(onIpc(MASCOT_CH.release, (e) => { if (fromMe(e)) this.onRelease(); }));
     s.add(onIpc(MASCOT_CH.menu, (e) => { if (fromMe(e)) this.popupMenu(); }));
-    // Where the OS hides the pointer from us outside our windows (Wayland), the window reports what
-    // it sees while it holds the pointer captured.
+    // Some operating systems (Wayland) hide the pointer from the app outside its own windows. There,
+    // the window reports the pointer position while it holds the pointer capture.
+    s.add(onIpc<boolean>(MASCOT_CH.hit, (e, over) => { if (fromMe(e)) this.setClickThrough(!over); }));
     s.add(onIpc<Point>(MASCOT_CH.pointer, (e, p) => {
       if (fromMe(e) && this.press && Number.isFinite(p?.x) && Number.isFinite(p?.y)) this.ctx.platform.cursor.hint(p);
     }));
@@ -183,11 +194,11 @@ class MascotWindowController {
       if (distance(c, p.cursor) < CLICK_SLOP_PX) return;
       p.dragging = true;
       this.ctx.mascot.held = true;
-      // Picked up by the scruff: hang from the cursor instead of the grab point.
+      // The user picks the mascot up by the neck. The mascot hangs from the cursor, not from the grab point.
       p.grab = { x: 0, y: -COMPACT.ay + 52 };
       this.send(MASCOT_CH.drag, { active: true } satisfies DragMsg);
     }
-    // Smoothed velocity for the dangle and the throw.
+    // Smoothed velocity for the swing while it hangs and for the throw.
     const k = 0.35;
     this.vel = {
       x: this.vel.x * (1 - k) + ((c.x - this.lastCursor.x) / dt) * k,
@@ -197,7 +208,7 @@ class MascotWindowController {
     this.pos = { x: c.x - p.grab.x, y: c.y - p.grab.y };
     this.layout();
     this.send(MASCOT_CH.motion, { vx: this.vel.x, vy: this.vel.y } satisfies MotionMsg);
-    // Let whip overlays know where it is (it can still be whipped while carried, it just can't hop).
+    // Tell the overlays the position. A hit on the carried mascot is possible, but it cannot hop.
     this.ctx.mascot.place(this.pos, false);
   }
 
@@ -224,7 +235,7 @@ class MascotWindowController {
       const dt = Math.max(1, now - this.lastTick) / 1000;
       this.lastTick = now;
       const decay = Math.exp(-FLING_FRICTION * dt);
-      this.vel = { x: this.vel.x * decay, y: this.vel.y * decay + 500 * dt };  // a bit of gravity
+      this.vel = { x: this.vel.x * decay, y: this.vel.y * decay + 500 * dt };  // a small gravity
       const next = { x: this.pos.x + this.vel.x * dt, y: this.pos.y + this.vel.y * dt };
       const clamped = this.clampToScreen(next);
       if (clamped.x !== next.x) { this.vel.x *= -0.55; this.send(MASCOT_CH.react, { kind: 'bump', side: 'x' } satisfies ReactMsg); }

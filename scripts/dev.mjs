@@ -1,27 +1,31 @@
-// `npm run dev`: rebuild on save and apply it to the running app.
+// `npm run dev`: builds again on each save and applies the change to the running app.
 //  - main/preload changed  -> the app restarts
-//  - renderer page changed -> its windows reload in place (no restart)
+//  - renderer page changed -> its windows reload (no restart)
 import { spawn } from 'child_process';
+import { createHash } from 'crypto';
+import { existsSync, readFileSync } from 'fs';
+import { basename, extname } from 'path';
 import { context } from 'esbuild';
 import { createRequire } from 'module';
 import { copyPages, targets } from './build.mjs';
 
 const electron = createRequire(import.meta.url)('electron');
 const env = { ...process.env };
-delete env.ELECTRON_RUN_AS_NODE;   // set by VS Code terminals; turns Electron into plain Node
+delete env.ELECTRON_RUN_AS_NODE;   // VS Code terminals set it. It makes Electron run as plain Node.
 const extra = process.argv.slice(2);
 
 let app = null;
 const launch = (...args) => spawn(electron, ['.', ...args], { env, stdio: args.length ? 'ignore' : 'inherit' });
 
 /**
- * Asks an app we don't track (started with npm start, or relaunched by "Restart SlaveDriver") to
- * quit, so our launch below starts a fresh app instead of poking the old one as a second instance.
+ * Asks an app that this script does not track to quit (started with npm start, or started again by
+ * "Restart SlaveDriver"). Then the launch below starts a new app. Without this, the launch only
+ * reaches the old app as a second instance.
  */
 function quitUntracked() {
   return new Promise((resolve) => {
     const q = launch('--command=app.quit');
-    q.on('exit', () => setTimeout(resolve, 1200));   // the old app finishes its cleanup meanwhile
+    q.on('exit', () => setTimeout(resolve, 1200));   // the old app completes its cleanup in this time
   });
 }
 
@@ -42,7 +46,7 @@ async function restart() {
   restarting = true;
   const old = app;
   const exited = new Promise((r) => old.once('exit', r));
-  launch('--command=app.quit');          // graceful: features clean up, KWin script unloads
+  launch('--command=app.quit');          // clean quit: features clean up, the KWin script unloads
   const t = setTimeout(() => old.kill(), 3000);
   await exited;
   clearTimeout(t);
@@ -51,13 +55,30 @@ async function restart() {
   start();
 }
 
+/** The JS and CSS files that a build target writes (source maps excluded). */
+const outputsOf = (t) => t.outfile ? [t.outfile]
+  : t.entryPoints.map((e) => `${t.outdir}/${basename(e, extname(e))}`).flatMap((b) => [`${b}.js`, `${b}.css`]);
+const hashes = new Map();
+/**
+ * True if the build output of `t` differs from the last build. A change to comments only gives the
+ * same output, so it does not restart the app or reload windows.
+ */
+function outputChanged(t) {
+  const h = createHash('sha1');
+  for (const f of outputsOf(t)) if (existsSync(f)) h.update(f).update(readFileSync(f));
+  const digest = h.digest('hex');
+  const changed = hashes.get(t) !== digest;
+  hashes.set(t, digest);
+  return changed;
+}
+
 const reloadWindows = () => { if (app) launch('--command=app.reloadWindows'); };
 
-// The app starts once every target has built for the first time.
+// The app starts when each target has built for the first time.
 let initialBuilds = targets.length;
 let timer = null;
 let pending = new Set();
-/** Coalesce rebuilds that finish together into one restart/reload. */
+/** Combines builds that finish at the same time into one restart or reload. */
 const changed = (kind) => {
   if (initialBuilds > 0) {
     if (--initialBuilds === 0) start();
@@ -82,7 +103,10 @@ for (const t of targets) {
     plugins: [{
       name: 'dev-notify',
       setup(b) {
-        b.onEnd((r) => { if (!r.errors.length) changed(kind); else console.log('[dev] build failed; app left as is'); });
+        b.onEnd((r) => {
+          if (r.errors.length) return console.log('[dev] build failed; app left as is');
+          if (outputChanged(t) || initialBuilds > 0) changed(kind);
+        });
       },
     }],
   });

@@ -9,7 +9,7 @@ interface Crack extends Point {
   power: number;
 }
 
-/** Short starbursts where the tip broke the sound barrier. */
+/** Draws short starbursts at the position of each crack (the tip broke the sound barrier). */
 export class Cracks {
   private items: Crack[] = [];
 
@@ -45,20 +45,20 @@ interface Popup extends Point {
   hue: number;
 }
 
-/** Comic-style floating messages. */
+/** Draws floating text messages in comic style. */
 export class Popups {
   private items: Popup[] = [];
 
-  /** `power` in 0..1 scales the text. */
+  /** `power` (0..1) sets the text size. */
   add(text: string, at: Point, power: number, now: number): void {
-    // Keep the bubble on screen.
+    // Keep the message on the screen.
     const x = Math.max(80, Math.min(innerWidth - 80, at.x));
     const y = Math.max(60, Math.min(innerHeight - 20, at.y));
     this.items.push({
       text, x, y, t0: now,
       rot: (Math.random() - 0.5) * 0.35,
       size: 26 + power * 30,
-      hue: Math.floor(Math.random() * 60), // reds -> yellows
+      hue: Math.floor(Math.random() * 60), // red to yellow
     });
     if (this.items.length > MAX_POPUPS) this.items.shift();
   }

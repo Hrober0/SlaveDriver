@@ -1,13 +1,13 @@
-/* The window is see-through; only the cards are painted. */
+/* The window is transparent. Only the toasts are painted. */
 html, body { margin: 0; height: 100%; background: transparent !important; overflow: hidden; }
 #root, .stack { height: 100%; }
 .stack { display: flex; flex-direction: column; }
-/* Keep the stack against the mascot side while the window catches up with a new height. */
+/* Keep the stack on the mascot side until the window has its new height. */
 .stack.side-above { justify-content: flex-end; }
 .stack.side-below { justify-content: flex-start; }
 .stack-inner { padding: 4px 10px; }
 
-/* Each card: height animates through grid rows (0fr <-> 1fr), plus fade/slide/scale. */
+/* Each toast: the height animates through grid rows (0fr <-> 1fr). Fade, slide and scale also animate. */
 .toast-wrap {
   display: grid;
   grid-template-rows: 1fr;
@@ -47,7 +47,7 @@ html, body { margin: 0; height: 100%; background: transparent !important; overfl
   font: 800 14px/1 system-ui, sans-serif; color: var(--mantine-color-dark-8); background: var(--tone);
 }
 
-/* Time left; pauses while hovered (set inline). */
+/* Time left. The bar pauses on hover (set inline). */
 .toast-timer {
   position: absolute; left: 0; bottom: 0; height: 2px; width: 100%;
   background: var(--tone); opacity: 0.7; transform-origin: left;

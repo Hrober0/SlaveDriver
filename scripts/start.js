@@ -1,5 +1,5 @@
-// Launches Electron with a clean env. VS Code terminals set ELECTRON_RUN_AS_NODE=1,
-// which turns Electron into plain Node and breaks the app.
+// Launches Electron with a clean env. VS Code terminals set ELECTRON_RUN_AS_NODE=1.
+// That variable makes Electron run as plain Node, and then the app does not work.
 const { spawn } = require('child_process');
 const electron = require('electron');
 

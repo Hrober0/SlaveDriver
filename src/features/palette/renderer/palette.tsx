@@ -1,5 +1,5 @@
-// Command palette UI (React + Mantine). Main sends the command list on open; we filter, pick, and
-// send back the id to run.
+// Palette UI (React + Mantine). The main process sends the command list at open. This window
+// filters the list, lets the user select a command and sends back the command id to run.
 import '@mantine/core/styles.css';
 import {
   Badge, Box, CloseButton, Group, Kbd, MantineProvider, Paper, ScrollArea, Switch, Text, TextInput, Tooltip, createTheme,
@@ -11,7 +11,7 @@ import { keys } from '../../../shared/ui/keys';
 import { panelStyle, usePanel } from '../../../shared/ui/use-panel';
 import { PALETTE_CH, type PaletteRun } from '../protocol';
 
-/** The cheat sheet's command (help feature); F1 in the palette opens it. */
+/** The command of the cheat sheet (help feature). F1 in the palette opens the cheat sheet. */
 const HELP = 'help.show';
 
 
@@ -21,7 +21,7 @@ const theme = createTheme({
   fontFamily: 'system-ui, "Segoe UI", sans-serif',
 });
 
-/** Every typed word must appear somewhere; title matches rank higher. Returns -1 for no match. */
+/** Each typed word must occur in the command text. Title matches get a higher rank. Returns -1 for no match. */
 function score(c: CommandView, query: string): number {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return c.priority ?? 0;
@@ -36,7 +36,7 @@ function score(c: CommandView, query: string): number {
 }
 
 
-/** One line of text cut with "…" when too long; the whole text shows in a tooltip on hover then. */
+/** One line of text. Text that is too long ends with "…". Then a tooltip shows the full text on hover. */
 function Clip({ text, size, fw, c }: { text: string; size: 'xs' | 'sm'; fw?: number; c?: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [cut, setCut] = useState(false);
@@ -82,7 +82,7 @@ function useScrollIntoView(active: boolean) {
   return ref;
 }
 
-/** Visual only: the row is what you click (no nested buttons). */
+/** Only a visual switch. The user clicks the row, not the switch (no nested buttons). */
 const Toggle = ({ on }: { on: boolean }) => (
   <Switch checked={on} readOnly size="xs" tabIndex={-1} aria-hidden style={{ pointerEvents: 'none' }} />
 );
@@ -160,13 +160,13 @@ function Palette() {
     input.current?.focus();
     input.current?.select();
   }, [panel.seq]);
-  // Live updates while open (a toggle flipped, an agent appeared or was removed); query stays.
+  // Live updates while the palette is open (a toggle changed, an agent was added or removed). The query stays.
   useEffect(() => { window.sd.on<CommandView[]>(PALETTE_CH.items, setItems); }, []);
 
-  // One section per group (agent windows, each feature, app); inside a section the best matches
-  // first. With nothing typed the sections keep a fixed order, so things stay where your eyes expect
-  // them. While typing, the section with the best match comes first, so the top row (selected) is
-  // the best match and Enter runs it: "help" Enter opens help, "whip" Enter draws the whip.
+  // One section per group (agent windows, each feature, app). In a section, the best matches come
+  // first. Without a query, the sections have a fixed order, so each command stays at a known position.
+  // With a query, the section with the best match comes first. Thus the top row (selected) is the
+  // best match and Enter runs it: "help" Enter opens the cheat sheet, "whip" Enter draws the whip.
   const sections = useMemo(() => {
     const scored = items
       .map((c) => ({ c, s: score(c, query) }))

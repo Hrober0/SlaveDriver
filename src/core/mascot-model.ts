@@ -6,7 +6,7 @@ import type { AgentArea } from './agent-area';
 import type { EventBus } from './event-bus';
 import type { StateStore } from './state-store';
 
-// Margins keeping the whole sprite (plus its hop) on screen.
+// These margins keep the full sprite (and its hop) on the screen.
 const MARGIN_X = 50;
 const MARGIN_TOP = 70;
 const MARGIN_BOTTOM = 50;
@@ -15,12 +15,12 @@ const SPOT_TRIES = 60;
 const STATE_KEY = 'mascot';
 
 /**
- * Where the one mascot is, in global screen coordinates. Shared by every window that draws it
- * (the mascot window, the whip overlays); changes are announced as 'mascot:changed'.
+ * The position of the one mascot, in global screen coordinates. Each window that draws the mascot
+ * (the mascot window, the overlays) uses this model. The model emits each change as 'mascot:changed'.
  */
 export class MascotModel {
   private mascot: SharedMascot | null = null;
-  /** The user is carrying it: whip hits don't make it hop. */
+  /** The user holds the mascot. While it is held, a hit does not make it hop. */
   held = false;
 
   constructor(
@@ -37,24 +37,24 @@ export class MascotModel {
     return this.mascot!;
   }
 
-  /** Where it rests (or is heading). */
+  /** The point where the mascot rests (or the point that it moves to). */
   get position(): Point {
     return this.state.to;
   }
 
-  /** Drops it on a random spot in the agent area. */
+  /** Puts the mascot on a random point in the agent area. */
   respawn(): void {
     this.place(this.randomSpot());
   }
 
-  /** Puts it at `p` with no animation (dragging, summoning). */
+  /** Puts the mascot at `p` without animation (drag, summon). */
   place(p: Point, persist = true): void {
     this.mascot = { from: p, to: p, hitAt: 0 };
     if (persist) this.store.set(STATE_KEY, p);
     this.bus.emit('mascot:changed', this.mascot);
   }
 
-  /** Starts the hurt + hop. Returns false while carried or still animating the previous hit. */
+  /** Starts the hurt animation and the hop. Returns false while the mascot is held or the animation of the previous hit runs. */
   hit(now = Date.now()): boolean {
     const m = this.mascot;
     if (!m || this.held || now - m.hitAt < MASCOT_HURT_MS + MASCOT_JUMP_MS) return false;
@@ -70,8 +70,8 @@ export class MascotModel {
   }
 
   /**
-   * Random spot in the agent area that is fully on some display (a box spanning monitors of
-   * different sizes can cover gaps no screen shows). Prefers spots far enough from `avoid`.
+   * Gives a random point in the agent area that is fully on a display. (A rectangle across displays
+   * of different sizes can cover gaps that no screen shows.) Points far enough from `avoid` are preferred.
    */
   private randomSpot(avoid?: Point): Point {
     const r = this.area.rect;
@@ -91,7 +91,7 @@ export class MascotModel {
       if (d > MIN_HOP_PX) return p;
       if (!best || d > best.d) best = { p, d };
     }
-    // Nothing visible found: fall back to the middle of the area.
+    // No visible point found. Use the middle of the agent area.
     return best ? best.p : { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   }
 }

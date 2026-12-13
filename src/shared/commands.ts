@@ -1,31 +1,31 @@
-/** A section of the palette: usually one feature, plus "Agent windows" on top and "App" last. */
+/** A section of the palette. Usually one section is one feature. "Agent windows" is first and "App" is last. */
 export interface GroupView {
   id: string;
   title: string;
-  /** Sections are shown in this order. */
+  /** The palette shows the sections in this order. */
   order: number;
 }
 
-/** A command as menus and the palette see it (no functions: it crosses IPC). */
+/** A command as the menus and the palette see it. It has no functions, because it goes through IPC. */
 export interface CommandView {
   id: string;
   title: string;
   group: GroupView;
   /** Second line in the palette. */
   detail?: string;
-  /** Accelerator bound in config.json `shortcuts`, if any. */
+  /** The shortcut from config.json `shortcuts`, if one exists. */
   shortcut?: string;
-  /** For toggles: current state. */
+  /** Current state of a toggle command. */
   checked?: boolean;
-  /** Has an × that removes it from the list. */
+  /** True if the item has an × that removes it from the list. */
   dismissible?: boolean;
   badge?: { label: string; color: string };
-  /** Higher sorts first when nothing is typed. */
+  /** A higher value comes first when the search text is empty. */
   priority?: number;
   keywords?: string[];
 }
 
-/** What the palette window gets when it opens. */
+/** The data that the palette gets when it opens. */
 export interface PaletteOpen {
   items: CommandView[];
   query: string;

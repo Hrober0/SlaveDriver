@@ -10,7 +10,7 @@ const TRAY_MENU: MenuSpec = [
   'app.quit',
 ];
 
-/** The tray icon. Its menu is built from commands, so it only shows what enabled features offer. */
+/** The tray icon. Its menu is built from commands. Thus it shows only the commands of features that are on. */
 export class AppTray {
   private readonly tray: Tray;
 
@@ -36,7 +36,7 @@ export class AppTray {
   }
 }
 
-/** 16x16 whip drawn pixel by pixel, so the app ships without image assets. */
+/** A 16x16 whip, drawn pixel by pixel. Thus the app needs no image files. */
 function makeTrayIcon(): NativeImage {
   const s = 16;
   const buf = Buffer.alloc(s * s * 4);
@@ -47,12 +47,12 @@ function makeTrayIcon(): NativeImage {
   };
   for (let t = 0; t < 1; t += 0.01) {
     if (t < 0.35) {
-      // handle: thick diagonal
+      // handle: a thick diagonal line
       const x = Math.round(2 + t * 14);
       const y = Math.round(14 - t * 14);
       px(x, y); px(x + 1, y); px(x, y + 1);
     } else {
-      // lash: curve
+      // lash: a curve
       const x = Math.round(7 + 7 * Math.sin((t - 0.35) * 4.5));
       const y = Math.round(9 - 7 * Math.sin((t - 0.35) * 3) + (t - 0.35) * 8);
       px(x, y);

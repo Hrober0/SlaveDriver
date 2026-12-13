@@ -8,8 +8,8 @@ import { usageFeature } from './usage';
 import { whipFeature } from './whip';
 
 /**
- * Every feature the app knows. All are on unless switched off in features.json (palette:
- * "Features: switch on or off…"), and they work in any combination. Order = start order.
+ * All features of the app. Each feature is on until it is switched off in features.json (palette:
+ * "Features: switch on or off…"). Any combination of features works. The order is the start order.
  */
 export const FEATURES: readonly Feature[] = [
   paletteFeature,

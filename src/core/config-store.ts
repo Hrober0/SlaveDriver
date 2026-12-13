@@ -7,8 +7,8 @@ const CONFIG_VERSION = 5;
 
 export const DEFAULT_CONFIG: Config = {
   version: CONFIG_VERSION,
-  // Every shortcut lives here, keyed by command id. Set one to "" to unbind it; add any command id
-  // (see the palette) to bind it.
+  // All shortcuts are here. The key is the command id. Set a shortcut to "" to unbind it. Add a
+  // command id (see the palette) to bind it.
   shortcuts: {
     'palette.open': 'CommandOrControl+Alt+Space',
     'whip.toggle': 'CommandOrControl+Alt+W',
@@ -19,17 +19,17 @@ export const DEFAULT_CONFIG: Config = {
   whipTheMascot: true,
   speak: true,
   sound: true,
-  hitSpeed: 1800,     // px/s the tip must move to count as a hit
-  crackSpeed: 2400,   // px/s for the crack effect + sound (only after a flick, see rope.ts)
+  hitSpeed: 1800,     // px/s: the tip speed for a hit
+  crackSpeed: 2400,   // px/s: the tip speed for a crack (effect and sound; only after a flick, see rope.ts)
   hitCooldownMs: 700,
   whip: {
     segments: 34,
     segmentLength: 10,
     handleSegments: 4,
     gravity: 1100,    // px/s^2
-    damping: 0.994,   // linear velocity kept per physics step (240 Hz)
-    drag: 0.0025,     // quadratic air drag: fast-moving parts slow down more
-    stiffness: 0.35,  // bending stiffness at the handle, tapering to floppy at the tip
+    damping: 0.994,   // part of the linear velocity kept per physics step (240 Hz)
+    drag: 0.0025,     // quadratic air drag: fast parts slow down more
+    stiffness: 0.35,  // bending stiffness at the handle; it decreases to almost zero at the tip
     iterations: 20,
   },
 };
@@ -38,11 +38,11 @@ type Raw = Record<string, unknown>;
 
 /** Step N upgrades a version-N config to N+1. */
 const MIGRATIONS: Record<number, (c: Raw) => void> = {
-  // v1 -> v2: whip tuning changed; drop the old values. Keys moved to the launch flag / words.json.
+  // v1 -> v2: The whip tuning changed. Remove the old values. Some keys moved to the launch flag or to words.json.
   1: (c) => {
     for (const k of ['hitSpeed', 'crackSpeed', 'hitCooldownMs', 'whip', 'showTarget', 'wordsA', 'wordsB']) delete c[k];
   },
-  // v2 -> v3: shortcuts are keyed by command id; `mascot` is now the mascot feature's section.
+  // v2 -> v3: The key of a shortcut is now the command id. `mascot` is now the section of the mascot feature.
   2: (c) => {
     if (typeof c.mascot === 'boolean') c.whipTheMascot = c.mascot;
     delete c.mascot;
@@ -52,12 +52,12 @@ const MIGRATIONS: Record<number, (c: Raw) => void> = {
     if ('setTarget' in old) next['area.select'] = old.setTarget;
     c.shortcuts = next;
   },
-  // v3 -> v4: feature on/off moved to features.json (ConfigStore.legacyFeatures hands it over).
+  // v3 -> v4: Feature on/off moved to features.json. ConfigStore.legacyFeatures gives the old values to it.
   3: (c) => {
     delete c.features;
   },
-  // v4 -> v5: cracks now need a real flick, so the old, higher crack threshold (set against false
-  // cracks) is lowered unless the user changed it.
+  // v4 -> v5: A crack now needs a real flick. The old crack threshold was higher to prevent false
+  // cracks. This step lowers it, if the user did not change it.
   4: (c) => {
     if (c.crackSpeed === 2800) c.crackSpeed = 2400;
   },
@@ -66,14 +66,14 @@ const MIGRATIONS: Record<number, (c: Raw) => void> = {
 const isPlainObject = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * Loads, migrates and persists config.json. Features add their own section defaults with
- * `defineSection` before `load`; a section is merged one level deep with its defaults.
+ * Loads, migrates and saves config.json. Each feature adds the defaults of its section with
+ * `defineSection` before `load`. A section is merged with its defaults one level deep.
  */
 export class ConfigStore {
   private current: Config = structuredClone(DEFAULT_CONFIG);
   private sections: Raw = {};
 
-  /** config.json `features` from before v4, for features.json to start from. */
+  /** The config.json `features` from before v4. features.json starts from these values. */
   legacyFeatures: Record<string, boolean> | null = null;
 
   constructor(readonly filePath: string) {}
@@ -86,7 +86,7 @@ export class ConfigStore {
     this.sections[name] = defaults;
   }
 
-  /** A feature's own section, typed by the caller. */
+  /** Gives the section of one feature. The caller sets the type. */
   section<T>(name: string): T {
     return this.current[name] as T;
   }
@@ -100,7 +100,7 @@ export class ConfigStore {
       exists = false;
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
         console.error('Bad config.json, using defaults:', (e as Error).message);
-        // Keep the broken file around rather than overwriting the user's edit.
+        // Keep a copy of the broken file. Do not overwrite the edit of the user.
         try { fs.copyFileSync(this.filePath, `${this.filePath}.broken`); } catch { /* ignore */ }
       }
     }
@@ -116,7 +116,7 @@ export class ConfigStore {
       if (isPlainObject(d)) merged[k] = { ...d, ...(isPlainObject(user[k]) ? user[k] : {}) };
     }
     this.current = merged as Config;
-    // Write back so new sections/keys show up in the file for the user to edit.
+    // Write the file again. Then new sections and keys are in the file, and the user can edit them.
     if (outdated || !exists || this.missingKeys(user, defaults)) this.save();
     return this.current;
   }

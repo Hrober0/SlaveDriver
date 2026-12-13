@@ -1,35 +1,42 @@
-// The platform seams. Features and core code use only these interfaces for anything that differs
-// between operating systems or desktops; implementations live next to this file and are picked once
-// at startup by createPlatform(). To support a new system, add an implementation, not an `if`.
+// The interfaces of the platform layer. Features and core code use only these interfaces for all
+// behaviour that differs between operating systems or desktops. The implementations are next to
+// this file. createPlatform() picks them once at startup. To support a new system, add an
+// implementation, not an `if`.
 import type { BrowserWindow, Rectangle } from 'electron';
 import type { Point } from '../shared/geometry';
 import type { PlatformInfo } from './info';
 
 export interface CursorProvider {
-  /** Global cursor position in DIP. Always answers (falls back to the last known position). */
+  /** Global cursor position in DIP. Always gives a value. Without new data, it gives the last known position. */
   position(): Point;
   /**
-   * False where the OS hides the pointer from us once it leaves our windows (Wayland without a
-   * compositor helper). Windows that capture the pointer should then report it via `hint`.
+   * False where the OS hides the pointer from the app when the pointer leaves the app windows
+   * (Wayland without a compositor helper). Then a window that captures the pointer reports the
+   * position through `hint`.
    */
   readonly global: boolean;
-  /** A position seen by one of our windows (e.g. during a pointer-captured drag). */
+  /** Takes a position that a window of the app saw (for example, during a drag with pointer capture). */
   hint(p: Point): void;
   readonly name: string;
 }
 
 export interface WindowPlacer {
   /**
-   * Keeps `win` at `bounds()` when it is shown: some window managers (KWin with XWayland) place
-   * new windows themselves and ignore the requested position.
+   * Keeps `win` at `bounds()` when the window shows. Some window managers (KWin with XWayland)
+   * place new windows themselves and ignore the requested position.
    */
   pinOnShow(win: BrowserWindow, bounds: () => Rectangle, onPinned?: () => void): void;
-  /** Moves a window, e.g. every frame of a drag. May coalesce calls where moving is expensive. */
+  /** Moves a window, for example on every frame of a drag. Can merge calls where a move is slow. */
   move(win: BrowserWindow, bounds: Rectangle): void;
-  /** Delay before creating transparent windows after app ready (Linux transparency needs it). */
+  /** Delay before the app creates transparent windows after app ready. Linux transparency needs it. */
   readonly startupDelayMs: number;
-  /** Can a window take clicks without ever taking keyboard focus? (Not on Linux.) */
+  /** True if a window can take clicks and never take keyboard focus. False on Linux. */
   readonly focuslessClicks: boolean;
+  /**
+   * True if a window can ignore clicks and still get pointer moves (`setIgnoreMouseEvents(true,
+   * { forward: true })`). Windows and macOS: true. Linux: false.
+   */
+  readonly forwardsPointer: boolean;
   readonly name: string;
 }
 
@@ -38,7 +45,7 @@ export type HotkeyResult = 'ok' | 'taken' | 'invalid' | 'unsupported';
 export interface Hotkeys {
   register(accelerator: string, fn: () => void): HotkeyResult;
   unregisterAll(): void;
-  /** False where global shortcuts can't work; use the `--command=<id>` launcher fallback. */
+  /** False where shortcuts cannot work. Then use the `--command=<id>` launcher fallback. */
   readonly supported: boolean;
   readonly name: string;
 }
@@ -58,24 +65,25 @@ export interface Notifier {
 
 export interface Launcher {
   /**
-   * Runs `cli folder` (an editor's command line). Resolves with why it failed, or null.
-   * Handles PATH lookup, shells and quoting per OS.
+   * Runs `cli folder` (the command line of an editor). Resolves with the reason of a failure, or null.
+   * The launcher does the PATH lookup, the shell and the quoting for each OS.
    */
   openFolderWith(cli: string, folder: string): Promise<string | null>;
-  /** Opens a file or folder with the system's default app. */
+  /** Opens a file or folder with the default program of the system. */
   openPath(p: string): void;
   revealInFolder(p: string): void;
   readonly name: string;
 }
 
-/** Process tree questions, e.g. "is the editor window this agent ran in still open?". */
+/** Questions about the process tree, for example "is the editor window of this agent still open?". */
 export interface Processes {
   readonly name: string;
-  /** The process exists (pid reuse aside). Cheap. */
+  /** True if the process exists (pid reuse is not detected). Fast. */
   alive(pid: number): boolean;
   /**
-   * Walks up from `from` and returns the process on that path whose parent is `ancestor` (e.g. the
-   * per-window extension host below the editor's main process), or null. Slow: lists all processes.
+   * Walks up from `from`. Returns the process on that path whose parent is `ancestor`, or null.
+   * Example: the window process (extension host) below the main process of the editor. Slow: it
+   * lists all processes.
    */
   childOnPath(from: number, ancestor: number): Promise<number | null>;
 }
@@ -88,13 +96,13 @@ export interface Platform {
   readonly notifier: Notifier;
   readonly launcher: Launcher;
   readonly processes: Processes;
-  /** Starts background helpers (KWin cursor script, ...). */
+  /** Starts the background helpers (KWin cursor script, and others). */
   start(): Promise<void>;
-  /** Stops them; resolves when cleaned up. */
+  /** Stops the background helpers. Resolves when the cleanup is complete. */
   stop(): Promise<void>;
-  /** One line per service: which implementation is active. */
+  /** Gives one line per service. Each line names the active implementation. */
   describe(): string[];
 }
 
-/** Function returning the global cursor position, always answering. */
+/** Function that returns the global cursor position. It always gives a value. */
 export type CursorLocator = () => Point;

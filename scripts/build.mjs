@@ -1,5 +1,5 @@
-// Bundles main, preload and each feature's renderer pages into dist/ with esbuild. Type checking
-// is separate (`npm run typecheck`) so starting the app stays fast.
+// Bundles main, preload and the renderer pages of each feature into dist/ with esbuild. Type
+// checking is separate (`npm run typecheck`). Thus the start of the app stays fast.
 import { build, context } from 'esbuild';
 import { copyFile, mkdir } from 'fs/promises';
 import { pathToFileURL } from 'url';
@@ -9,7 +9,7 @@ const watch = process.argv.includes('--watch');
 const common = { bundle: true, sourcemap: true, target: 'es2022', logLevel: 'warning' };
 const browser = { ...common, platform: 'browser', format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' } };
 
-/** Renderer pages: [entry, html]. Output is dist/<entry name>.js (+ .css if it imports CSS). */
+/** Renderer pages: [entry, html]. The output is dist/<entry name>.js (and .css if the page imports CSS). */
 export const pages = [
   ['src/features/whip/renderer/overlay.ts', 'src/features/whip/renderer/overlay.html'],
   ['src/features/mascot/renderer/mascot.ts', 'src/features/mascot/renderer/mascot.html'],
@@ -20,9 +20,9 @@ export const pages = [
 ];
 
 export const targets = [
-  // dbus-next stays a runtime dependency (loaded lazily on Linux only).
+  // dbus-next stays a runtime dependency. The app loads it only on Linux, and only when needed.
   { ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main.js', platform: 'node', format: 'cjs', external: ['electron', 'dbus-next'] },
-  // Sandboxed preloads can't require local files, so it must be a single bundle.
+  // A sandboxed preload cannot require local files. Thus the preload must be one bundle.
   { ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload.js', platform: 'node', format: 'cjs', external: ['electron'] },
   ...pages.map(([entry]) => ({ ...browser, entryPoints: [entry], outdir: 'dist', minify: entry.endsWith('.tsx') })),
 ];
@@ -32,7 +32,7 @@ export const copyPages = async () => {
   await Promise.all(pages.map(([, html]) => copyFile(html, `dist/${html.split('/').pop()}`)));
 };
 
-// Run directly (not imported by dev.mjs).
+// Run directly (dev.mjs imports this file and does not run this part).
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await copyPages();
   if (watch) {

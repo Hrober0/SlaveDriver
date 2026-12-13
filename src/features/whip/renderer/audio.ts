@@ -1,6 +1,6 @@
 let audio: AudioContext | null = null;
 
-/** Synthesized whip crack: a very short high-passed noise burst. `vol` in 0..1. */
+/** Plays a synthesized crack sound: a very short noise burst through a high-pass filter. `vol` is 0..1. */
 export function playCrack(vol: number): void {
   try {
     audio = audio || new AudioContext();
@@ -20,10 +20,10 @@ export function playCrack(vol: number): void {
     gain.gain.value = 0.25 + vol * 0.75;
     src.connect(hp).connect(gain).connect(audio.destination);
     src.start();
-  } catch { /* audio unavailable */ }
+  } catch { /* audio is not available */ }
 }
 
-/** Says `text` in a randomly pitched voice, interrupting the previous line. */
+/** Says `text` with a voice of random pitch. The new text stops the previous text. */
 export function speak(text: string): void {
   if (!('speechSynthesis' in window)) return;
   try {
@@ -32,5 +32,5 @@ export function speak(text: string): void {
     u.rate = 1.15 + Math.random() * 0.3;
     u.pitch = 0.8 + Math.random() * 0.8;
     speechSynthesis.speak(u);
-  } catch { /* no TTS available (common on Linux without speech-dispatcher) */ }
+  } catch { /* text-to-speech is not available (frequent on Linux without speech-dispatcher) */ }
 }

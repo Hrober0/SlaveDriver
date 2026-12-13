@@ -3,18 +3,18 @@ import path from 'path';
 import type { WindowPlacer } from '../platform/types';
 
 export interface FeatureWindowOptions {
-  /** Built page in dist/, e.g. 'mascot.html'. */
+  /** The built page in dist/. Example: 'mascot.html'. */
   page: string;
-  /** Where the window belongs; asked again whenever the window manager may have moved it. */
+  /** Gives the correct bounds of the window. The app asks again each time the window manager can have moved the window. */
   bounds: () => Rectangle;
   placer: WindowPlacer;
-  /** false: clicks work but the window never takes keyboard focus (mascot). */
+  /** false: clicks work, but the window never gets keyboard focus (mascot). */
   focusable: boolean;
-  /** Keep rendering while in the background (animations). */
+  /** Continue to draw while the window is in the background (animations). */
   animate?: boolean;
 }
 
-/** A small frameless, transparent, always-on-top window for a feature's own UI. */
+/** A small window for the UI of one feature. The window has no frame, is transparent and is always on top. */
 export function createFeatureWindow(opts: FeatureWindowOptions): BrowserWindow {
   const win = new BrowserWindow({
     ...opts.bounds(),
@@ -45,7 +45,7 @@ export function createFeatureWindow(opts: FeatureWindowOptions): BrowserWindow {
   win.webContents.on('console-message', (_e, level, message, line, source) => {
     if (level >= 2) console.error(`[${opts.page}] ${message} (${source}:${line})`);
   });
-  // Feature windows never navigate anywhere or open popups.
+  // A feature window never goes to a different page. It never opens popups.
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadFile(path.join(__dirname, opts.page));

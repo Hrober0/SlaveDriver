@@ -1,4 +1,4 @@
-// The mascot's pixel art and its whip-hit pose, shared by the whip overlay and the mascot window.
+// Pixel art of the mascot and its hit pose. The overlay and the mascot window both use this file.
 import type { Point } from './geometry';
 import { MASCOT_HURT_MS, MASCOT_JUMP_MS } from './mascot-timing';
 import type { SharedMascot } from './types';
@@ -6,7 +6,7 @@ import type { SharedMascot } from './types';
 export const MASCOT_HIT_RADIUS = 34;
 export const PX = 5;                 // size of one sprite pixel
 
-// Original pixel critter. '#' body, 'e' eye.
+// Original pixel art of the mascot. '#' is body, 'e' is eye.
 const SPRITE = [
   '..##########..',
   '..#e######e#..',
@@ -31,31 +31,31 @@ export interface CritterLook {
   /** Center of the sprite at rest. */
   x: number;
   y: number;
-  /** Height above the ground (the shadow stays put). */
+  /** Height above the ground. The shadow does not move. */
   lift?: number;
   sx?: number;
   sy?: number;
-  /** Radians, around the top of the head (being carried) or the feet. */
+  /** Angle in radians, around the top of the head (while carried) or around the feet. */
   tilt?: number;
   tiltPivot?: 'head' | 'feet';
   shakeX?: number;
   eyes?: Eyes;
-  /** Eye offset in sprite pixels (-1..1): looking around. */
+  /** Eye offset in sprite pixels (-1..1). It makes the mascot look around. */
   look?: Point;
   flashWhite?: boolean;
-  /** Leg animation frame; any integer. */
+  /** Leg animation frame. Any integer is valid. */
   legFrame?: number;
   shadow?: boolean;
-  /** For dizzy eyes. */
+  /** Time for the dizzy eyes. */
   now?: number;
-  /** Leave out the left arm (the caller draws it, e.g. swinging a hammer). */
+  /** Do not draw the left arm. The caller draws it (for example, an arm that swings a hammer). */
   hideLeftArm?: boolean;
 }
 
 /** The left arm in sprite pixels: columns 0-1 of rows 3-4. */
 export const LEFT_ARM = { cols: 2, rowTop: 3, rows: 2 } as const;
 
-/** Draws the critter. Origin math: feet at y + CRITTER_H/2. */
+/** Draws the mascot. The feet are at y + CRITTER_H/2. */
 export function drawCritter(ctx: CanvasRenderingContext2D, o: CritterLook): void {
   const W = CRITTER_W, H = CRITTER_H;
   const lift = o.lift ?? 0;
@@ -96,7 +96,7 @@ export function drawCritter(ctx: CanvasRenderingContext2D, o: CritterLook): void
     ctx.fillRect(x * PX, y * PX, PX, PX);
   });
   if (eyes === 'normal' && o.look && (o.look.x || o.look.y)) {
-    // Repaint the eyes shifted a little: looking around.
+    // Paint the eyes again with a small offset. The mascot looks around.
     ctx.fillStyle = body;
     for (const ex of [3, 10]) ctx.fillRect(ex * PX, PX, PX, 2 * PX);
     ctx.fillStyle = INK;
@@ -116,7 +116,7 @@ function drawEyes(ctx: CanvasRenderingContext2D, eyes: Eyes, now: number): void 
     const x = cx * PX, y = 2 * PX;
     ctx.beginPath();
     switch (eyes) {
-      case 'shut':      // squeezed shut: > <
+      case 'shut':      // shut tightly: > <
         ctx.moveTo(x - dir * 4, y - 4);
         ctx.lineTo(x + dir * 3, y);
         ctx.lineTo(x - dir * 4, y + 4);
@@ -157,19 +157,19 @@ function drawEyes(ctx: CanvasRenderingContext2D, eyes: Eyes, now: number): void 
   }
 }
 
-/** Where the mascot is right now in this window, derived from the shared state each frame. */
+/** Current position of the mascot in this window. Each frame calculates it from the shared state. */
 export type MascotPose =
   | (Point & { state: 'hurt'; t0: number })
   | (Point & { state: 'jump'; t0: number })
   | (Point & { state: 'idle'; landedAt: number });
 
-// Ease that overshoots a bit and settles: feels like a hop with a little skid.
+// Easing that goes a little too far and then comes back. It looks like a hop with a small skid.
 const easeOutBack = (t: number) => 1 + 2.4 * Math.pow(t - 1, 3) + 1.4 * Math.pow(t - 1, 2);
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /**
- * The mascot lives in main (one for all displays); derive its pose in this window.
- * `now` is Date.now(), so every window computes the same phase.
+ * The mascot state is in main (one mascot for all displays). This function calculates its pose in this window.
+ * `now` is Date.now(), so every window calculates the same phase.
  */
 export function mascotPose(m: SharedMascot | null, origin: Point, now: number): MascotPose | null {
   if (!m) return null;
@@ -191,8 +191,8 @@ export function mascotPose(m: SharedMascot | null, origin: Point, now: number): 
 }
 
 /**
- * Landing squash, then calm breathing (a slow, tiny squash; no bobbing: RULES.md M2). Shared so
- * the whip overlay and the mascot window agree right after a hop.
+ * Landing squash, then calm breathing (a slow, very small squash; no bob: RULES.md M2). The overlay
+ * and the mascot window share this function, so they show the same pose just after a hop.
  */
 export function restingLook(
   landedAt: number, now: number, breath = { periodMs: 4200, amount: 0.018 },
@@ -206,9 +206,9 @@ export function restingLook(
   return { sx: 1 - b * 0.5, sy: 1 + b, lift: 0 };
 }
 
-/** Draws the whip-hit pose (hurt flash, hop, landing, idle). `now` must be Date.now(). */
+/** Draws the hit pose (hurt flash, hop, landing, idle). `now` must be Date.now(). */
 export function drawMascot(ctx: CanvasRenderingContext2D, m: MascotPose, now: number): void {
-  // Legs only move while it actually moves (RULES.md M1).
+  // The legs move only while the mascot moves (RULES.md M1).
   let look: CritterLook = { x: m.x, y: m.y, legFrame: 0, now };
   if (m.state === 'jump') {
     const t = (now - m.t0) / MASCOT_JUMP_MS;

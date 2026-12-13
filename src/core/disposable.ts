@@ -1,4 +1,4 @@
-/** Something that can be torn down: a listener, a window, a timer, a whole feature. */
+/** A disposable is something that can be removed: a listener, a window, a timer, a full feature. */
 export interface Disposable {
   dispose(): void;
 }
@@ -7,7 +7,7 @@ export type DisposableLike = Disposable | (() => void);
 
 export const toDisposable = (fn: () => void): Disposable => ({ dispose: fn });
 
-/** Collects disposables and disposes them in reverse order (last set up, first torn down). */
+/** Collects disposables. It disposes them in reverse order: the last one added is disposed first. */
 export class DisposableStore implements Disposable {
   private items: Disposable[] = [];
 

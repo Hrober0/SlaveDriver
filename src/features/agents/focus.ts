@@ -4,10 +4,10 @@ import type { AgentInfo } from '../../shared/agent-protocol';
 import type { Launcher } from '../../platform/types';
 
 /**
- * Brings the editor window running `agent` to the front by asking the editor's CLI to open the
- * project folder: VS Code (and its forks) focus the window that already has it open.
- * The command comes from config (`editors`, keyed by host app), never from the event itself.
- * Returns why it could not, or null on success.
+ * Brings the editor window of `agent` to the front. It tells the CLI of the editor to open the
+ * project folder. VS Code (and its forks) then focus the editor window that has this folder open.
+ * The command comes from the config (`editors`, with the host app as key). It never comes from the
+ * agent event. Returns the reason of a failure, or null on success.
  */
 export async function focusAgentWindow(agent: AgentInfo, editors: Record<string, string>, launcher: Launcher): Promise<string | null> {
   const app = agent.host?.app || '';

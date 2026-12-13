@@ -8,7 +8,7 @@ import type { StateStore } from './state-store';
 import type { WordsStore } from './words-store';
 import type { Platform } from '../platform';
 
-/** Services every feature may use. Features talk to each other only through `bus` and `commands`. */
+/** The services that each feature can use. Features talk to each other only through `bus` (the event bus) and `commands`. */
 export interface AppServices {
   config: ConfigStore;
   state: StateStore;
@@ -17,43 +17,43 @@ export interface AppServices {
   bus: EventBus;
   area: AgentArea;
   mascot: MascotModel;
-  /** Everything that differs between OSes/desktops: cursor, window placement, hotkeys, notices, launching. */
+  /** The platform layer: all code that differs between operating systems and desktops (cursor, window placement, shortcuts, system notifications, start of programs). */
   platform: Platform;
-  /** Shorthand for platform.cursor.position(). */
+  /** Short form of platform.cursor.position(). */
   locateCursor: () => import('../shared/geometry').Point;
-  /** Is another feature currently on? (For optional cooperation, never for hard dependencies.) */
+  /** Tells if another feature is on now. Use it only for optional cooperation, never for a hard dependency. */
   isActive(featureId: string): boolean;
   paths: {
-    /** Project root (words.json, hooks/). */
+    /** The project root (words.json, hooks/). */
     root: string;
-    /** Built files (dist/). */
+    /** The built files (dist/). */
     dist: string;
     userData: string;
   };
 }
 
 export interface FeatureContext extends AppServices {
-  /** Everything added here is disposed when the feature is switched off. */
+  /** The app disposes everything in this store when the feature is switched off. */
   subscriptions: DisposableStore;
 }
 
 /**
- * One optional piece of the app, living in src/features/<id>/. To add a feature: create its
- * folder with an index.ts exporting a Feature, then list it in src/features/index.ts.
- * Switching it off disposes `subscriptions`, so register everything there.
+ * A feature is one optional part of the app, in src/features/<id>/. To add a feature, make its
+ * folder with an index.ts that exports a Feature. Then list it in src/features/index.ts.
+ * Switch-off disposes `subscriptions`. Thus, register everything there.
  */
 export interface Feature {
   id: string;
   title: string;
   description: string;
-  /** Default for features.json `<id>`. Installed features are normally on. */
+  /** The default for features.json `<id>`. Installed features are usually on. */
   enabledByDefault: boolean;
-  /** Defaults for the config.json section `<id>`, if the feature has settings. */
+  /** The defaults for the config.json section `<id>`, if the feature has settings. */
   configDefaults?: Record<string, unknown>;
   activate(ctx: FeatureContext): void;
 }
 
-/** Turns features on and off at runtime according to features.json. */
+/** Switches features on and off while the app runs, as features.json tells. */
 export class FeatureHost implements Disposable {
   private active = new Map<string, DisposableStore>();
 
@@ -73,7 +73,7 @@ export class FeatureHost implements Disposable {
     return this.active.has(id);
   }
 
-  /** Activates/deactivates features to match the config. */
+  /** Activates and deactivates features so that they agree with features.json. */
   sync(): void {
     let changed = false;
     for (const f of this.all) {
