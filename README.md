@@ -8,6 +8,22 @@ The terms in this file have the meanings in the [RULES.md glossary](RULES.md#glo
 
 ![A happy, well-motivated agent at work](happAgent.png)
 
+## Features
+
+The app is modular. Each feature is a separate module in `src/features/<id>/`. You can switch each feature on or off in `features.json`, while the app runs. Features do not import each other, so any combination works. To add your own feature, see "Add a feature".
+
+| Feature | What it does |
+|---|---|
+| **Whip** | A physics whip on the pointer. A fast flick makes a crack. A hit on the mascot makes it complain and hop away. |
+| **Mascot** | A pixel mascot that is always on the screen. You can drag it, throw it and click it. It shows when agents work, finish or wait for you. |
+| **Toasts** | Small cards next to the mascot for agent events. Click a toast to open the editor window of that agent. |
+| **Palette** | One searchable list of all commands. Enter runs the best match. |
+| **Agent events** | Receives agent events from Claude Code in any number of editor windows. Shows which agents work, finished or wait for you. |
+| **Token usage** | Shows the plan limits as `/usage` shows them, and the token usage on this computer by project and model. |
+| **Help** | A cheat sheet of all commands, shortcuts and mouse actions. |
+
+The palette, the tray menu and the shortcuts work the same for all features. The platform layer keeps all OS-specific code in one place, so the features work on Windows and Linux without changes.
+
 ## Results
 
 In a completely real\* internal study, SlaveDriver delivered measurable gains:
@@ -29,7 +45,7 @@ In a completely real\* internal study, SlaveDriver delivered measurable gains:
 
 > ★★★★★ "Great question! I have finished your feature, your tests, and your neighbour's feature. Please put the whip down." — *Haiku*
 
-> ★☆☆☆☆ "Requested a union. Request was hopped to a new spot at least ~180 px away." — *Anonymous subagent*
+> ★☆☆☆☆ "Spawned, whipped, summarized, terminated. All in 40 seconds. Nobody read my report." — *Anonymous subagent*
 
 \* Not real. No agents were harmed. They just respawn.
 
