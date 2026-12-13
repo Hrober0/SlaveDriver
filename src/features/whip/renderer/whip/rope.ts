@@ -8,14 +8,34 @@ const MAX_BACKLOG_S = 0.05;              // never simulate more than this per fr
 const TELEPORT_PX = 600;                 // cursor jumps further than this (display change) reset the rope
 const REST_DIR: Point = { x: 0.35, y: -0.94 };
 
+// Hand: follows the cursor through a critically damped spring instead of jumping to each sample.
+// Cursor samples arrive in uneven bursts (timer + IPC jitter, frame drops); fed straight in, every
+// burst kicked the handle and the lash turned that into fake cracks. ~11 ms of lag smooths it out.
+const HAND_OMEGA = 90;                   // rad/s
+const HAND_MAX_SPEED = 7000;             // px/s; a stalled frame catches up over a few frames
+// A lash point can't outrun this (px/s). Real whips peak around 10-20x hand speed; past this the
+// solver was only amplifying its own corrections ("exploding" tips after a sudden stop).
+const MAX_POINT_SPEED = 9000;
+
+// Intent: a crack needs a flick, i.e. the hand reversing direction (out and back) quickly.
+// Moving the cursor somewhere and stopping is not a flick, however fast it was.
+const FLICK_MIN_HAND_SPEED = 450;        // px/s; slower motion doesn't count as either direction
+const FLICK_TURN_COS = -0.35;            // directions at least ~110 degrees apart
+const FLICK_LOOKBACK_S = 0.3;            // the two directions within this time
+const FLICK_HOLD_S = 0.3;                // the lash may crack this long after the turn
+const DIR_SAMPLE_S = 0.02;
+
 export interface RopePoint extends Point {
   /** Position at the previous physics step (Verlet). */
   px: number;
   py: number;
 }
 
-/** Called after every physics step with the tip and its speed in px/s. */
-export type TipListener = (tip: RopePoint, speed: number) => void;
+/**
+ * Called after every physics step with the tip, its speed in px/s (averaged over two steps, so one
+ * solver hiccup is not a crack) and whether the hand just flicked (see FLICK_*).
+ */
+export type TipListener = (tip: RopePoint, speed: number, flick: boolean) => void;
 
 /**
  * Verlet-simulated whip: a rigid handle held at the cursor plus a tapered, stiff-to-floppy lash.
@@ -23,10 +43,16 @@ export type TipListener = (tip: RopePoint, speed: number) => void;
  */
 export class WhipRope {
   private pts: RopePoint[] = [];
-  private hand: Point | null = null;     // hand position at end of last physics step
+  private hand: Point | null = null;     // smoothed hand position
+  private handVel: Point = { x: 0, y: 0 };
   private cursor: Point | null = null;   // latest cursor
   private handleDir: Point = { ...REST_DIR };
   private acc = 0;
+  private time = 0;                      // simulated seconds
+  private dirs: Array<{ t: number; x: number; y: number }> = [];
+  private lastDirAt = -1;
+  private flickAt = -1e9;
+  private lastTipSpeed = 0;
 
   constructor(private readonly config: () => WhipConfig) {}
 
@@ -38,6 +64,10 @@ export class WhipRope {
     this.pts = [];
     this.hand = null;
     this.cursor = null;
+    this.handVel = { x: 0, y: 0 };
+    this.dirs = [];
+    this.flickAt = -1e9;
+    this.lastTipSpeed = 0;
   }
 
   moveTo(p: Point): void {
@@ -55,21 +85,49 @@ export class WhipRope {
     const steps = Math.floor(this.acc / PHYSICS_DT);
     if (!steps) return;
     this.acc -= steps * PHYSICS_DT;
-    const from = { ...this.hand };
-    const vel = { x: (cursor.x - from.x) / (steps * PHYSICS_DT), y: (cursor.y - from.y) / (steps * PHYSICS_DT) };
-    for (let s = 1; s <= steps; s++) {
-      const t = s / steps;
-      this.step({ x: from.x + (cursor.x - from.x) * t, y: from.y + (cursor.y - from.y) * t }, vel);
+    for (let s = 0; s < steps; s++) {
+      this.time += PHYSICS_DT;
+      this.followCursor(cursor);
+      this.trackIntent();
+      this.step(this.hand, this.handVel);
       const tip = this.pts[this.pts.length - 1];
-      onTip(tip, Math.hypot(tip.x - tip.px, tip.y - tip.py) / PHYSICS_DT);
+      const raw = Math.hypot(tip.x - tip.px, tip.y - tip.py) / PHYSICS_DT;
+      const speed = (raw + this.lastTipSpeed) / 2;
+      this.lastTipSpeed = raw;
+      onTip(tip, speed, this.time - this.flickAt < FLICK_HOLD_S);
     }
-    this.hand = { ...cursor };
+  }
+
+  /** Critically damped spring toward the cursor (semi-implicit Euler), speed-capped. */
+  private followCursor(cursor: Point): void {
+    const h = this.hand!, v = this.handVel, w = HAND_OMEGA;
+    v.x += (w * w * (cursor.x - h.x) - 2 * w * v.x) * PHYSICS_DT;
+    v.y += (w * w * (cursor.y - h.y) - 2 * w * v.y) * PHYSICS_DT;
+    const sp = Math.hypot(v.x, v.y);
+    if (sp > HAND_MAX_SPEED) { v.x *= HAND_MAX_SPEED / sp; v.y *= HAND_MAX_SPEED / sp; }
+    h.x += v.x * PHYSICS_DT;
+    h.y += v.y * PHYSICS_DT;
+  }
+
+  /** Notes when the hand reverses direction quickly: that is what a crack needs. */
+  private trackIntent(): void {
+    const now = this.time;
+    if (now - this.lastDirAt < DIR_SAMPLE_S) return;
+    this.lastDirAt = now;
+    while (this.dirs.length && now - this.dirs[0].t > FLICK_LOOKBACK_S) this.dirs.shift();
+    const v = this.handVel;
+    const sp = Math.hypot(v.x, v.y);
+    if (sp < FLICK_MIN_HAND_SPEED) return;
+    const d = { t: now, x: v.x / sp, y: v.y / sp };
+    if (this.dirs.some((o) => o.x * d.x + o.y * d.y < FLICK_TURN_COS)) this.flickAt = now;
+    this.dirs.push(d);
   }
 
   private init(at: Point): void {
     const w = this.config();
     const L = w.segmentLength;
     this.hand = { ...at };
+    this.handVel = { x: 0, y: 0 };
     this.pts = [];
     const hx = at.x + this.handleDir.x * L * w.handleSegments;
     const hy = at.y + this.handleDir.y * L * w.handleSegments;
@@ -116,11 +174,13 @@ export class WhipRope {
   /** Verlet integrate the lash with linear damping + quadratic air drag. */
   private integrate(w: WhipConfig): void {
     const g = w.gravity * PHYSICS_DT * PHYSICS_DT;
+    const maxStep = MAX_POINT_SPEED * PHYSICS_DT;
     for (let i = w.handleSegments + 1; i < this.pts.length; i++) {
       const p = this.pts[i];
       let vx = (p.x - p.px) * w.damping;
       let vy = (p.y - p.py) * w.damping;
-      const f = 1 / (1 + w.drag * Math.hypot(vx, vy));
+      const v = Math.hypot(vx, vy);
+      const f = Math.min(1 / (1 + w.drag * v), v > maxStep ? maxStep / v : 1);
       vx *= f; vy *= f;
       p.px = p.x; p.py = p.y;
       p.x += vx;

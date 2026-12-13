@@ -75,7 +75,7 @@ function drawWhipMode(s: RendererState, frameMs: number, now: number): void {
   const wallNow = Date.now();
   if (s.config.whipTheMascot) mascot = mascotPose(sharedMascot, s.origin, wallNow);
   if (s.active) {
-    rope.simulate(frameMs, (tip, speed) => judge.judge(tip, speed, { config: s.config, target, mascot }, performance.now()));
+    rope.simulate(frameMs, (tip, speed, flick) => judge.judge(tip, speed, flick, { config: s.config, target, mascot }, performance.now()));
   }
   if (target && s.showTarget) {
     drawTargetOutline(ctx, target, { flash: hitFlash(now, hitAt), fillOnFlash: !s.config.whipTheMascot });

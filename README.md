@@ -120,7 +120,7 @@ Features have their own file, `features.json` next to it (palette or tray: **Fea
 - `shortcuts`: see above
 - `target`: agent area, absolute screen rect, or `null` for the default (right 30% of the primary display)
 - `whipTheMascot`: `true` = you must hit the mascot; `false` = any fast tip inside the agent area counts
-- `hitSpeed` / `crackSpeed`: tip speed in px/s needed for a hit / crack (raise `hitSpeed` to make hits harder)
+- `hitSpeed` / `crackSpeed`: tip speed in px/s needed for a hit / crack (raise `hitSpeed` to make hits harder). Both only count right after a flick (the hand reversing direction), so moving the cursor across the screen and stopping never cracks or hits
 - `hitCooldownMs`, `speak`, `sound`
 - `whip`: physics (`segments`, `segmentLength`, `gravity`, `damping`, `drag`, `stiffness`, `iterations`)
 - `mascot`: `throwable`

@@ -3,7 +3,7 @@ import path from 'path';
 import type { Rect } from '../shared/geometry';
 import type { Config } from '../shared/types';
 
-const CONFIG_VERSION = 4;
+const CONFIG_VERSION = 5;
 
 export const DEFAULT_CONFIG: Config = {
   version: CONFIG_VERSION,
@@ -20,7 +20,7 @@ export const DEFAULT_CONFIG: Config = {
   speak: true,
   sound: true,
   hitSpeed: 1800,     // px/s the tip must move to count as a hit
-  crackSpeed: 2800,   // px/s for the crack effect + sound
+  crackSpeed: 2400,   // px/s for the crack effect + sound (only after a flick, see rope.ts)
   hitCooldownMs: 700,
   whip: {
     segments: 34,
@@ -55,6 +55,11 @@ const MIGRATIONS: Record<number, (c: Raw) => void> = {
   // v3 -> v4: feature on/off moved to features.json (ConfigStore.legacyFeatures hands it over).
   3: (c) => {
     delete c.features;
+  },
+  // v4 -> v5: cracks now need a real flick, so the old, higher crack threshold (set against false
+  // cracks) is lowered unless the user changed it.
+  4: (c) => {
+    if (c.crackSpeed === 2800) c.crackSpeed = 2400;
   },
 };
 
