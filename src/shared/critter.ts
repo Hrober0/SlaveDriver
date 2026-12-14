@@ -40,7 +40,7 @@ export interface CritterLook {
   tiltPivot?: 'head' | 'feet';
   shakeX?: number;
   eyes?: Eyes;
-  /** Eye offset in sprite pixels (-1..1). It makes the mascot look around. */
+  /** Eye offset (-1..1). It makes the mascot look around. With 'wide' eyes, it moves the pupils. */
   look?: Point;
   flashWhite?: boolean;
   /** Leg animation frame. Any integer is valid. */
@@ -103,11 +103,11 @@ export function drawCritter(ctx: CanvasRenderingContext2D, o: CritterLook): void
     const dx = Math.max(-1, Math.min(1, o.look.x)) * 2, dy = Math.max(-1, Math.min(1, o.look.y)) * 2;
     for (const ex of [3, 10]) ctx.fillRect(ex * PX + dx, PX + dy, PX, 2 * PX);
   }
-  drawEyes(ctx, eyes, o.now ?? 0);
+  drawEyes(ctx, eyes, o.now ?? 0, o.look);
   ctx.restore();
 }
 
-function drawEyes(ctx: CanvasRenderingContext2D, eyes: Eyes, now: number): void {
+function drawEyes(ctx: CanvasRenderingContext2D, eyes: Eyes, now: number, look?: Point): void {
   if (eyes === 'normal') return;
   ctx.strokeStyle = INK;
   ctx.fillStyle = INK;
@@ -122,16 +122,24 @@ function drawEyes(ctx: CanvasRenderingContext2D, eyes: Eyes, now: number): void 
         ctx.lineTo(x - dir * 4, y + 4);
         ctx.stroke();
         break;
-      case 'wide':      // O O
+      case 'wide': {    // round eyes: big dark pupils with a highlight, so surprised but not scary
+        const lx = Math.max(-1, Math.min(1, look?.x ?? 0)) * 1.5, ly = Math.max(-1, Math.min(1, look?.y ?? 0)) * 1.5;
         ctx.fillStyle = '#fff';
         ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.lineWidth = 1.5;
         ctx.stroke();
         ctx.fillStyle = INK;
         ctx.beginPath();
-        ctx.arc(x, y, 2, 0, Math.PI * 2);
+        ctx.arc(x + lx, y + ly, 3.4, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x + lx - 1.2, y + ly - 1.3, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
         break;
+      }
       case 'dizzy': {   // spirals
         const spin = now / 90 * dir;
         for (let a = 0; a < Math.PI * 4; a += 0.3) {

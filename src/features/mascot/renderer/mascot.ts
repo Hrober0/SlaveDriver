@@ -29,6 +29,8 @@ let model: MascotModelMsg | null = null;
 let badges: BadgesMsg = { waiting: 0, done: 0, working: 0 };
 let dragging = false;
 let vel = { vx: 0, vy: 0 };
+/** Eased speed while carried. The eyes change with it, so they do not flicker between two faces. */
+let carrySpeed = 0;
 let hover = false;
 
 // Pendulum for the swing while the mascot is carried or thrown.
@@ -105,6 +107,7 @@ sd.on<MotionMsg>(MASCOT_CH.motion, (m) => {
 });
 sd.on<DragMsg>(MASCOT_CH.drag, (d) => {
   dragging = d.active;
+  carrySpeed = 0;
   wake();
   if (d.active) {
     reversals.length = 0;
@@ -266,7 +269,11 @@ function frame(now: number): void {
       sy: 1.08, sx: 0.94,
       shadow: false,
     };
-    eyes = dizzy ? 'dizzy' : speed > 2200 ? 'shut' : 'wide';
+    // A slow carry is a happy ride. A fast carry gets round eyes that look where it goes. A very
+    // fast carry makes it squeeze the eyes shut. Shaken: dizzy (M6).
+    carrySpeed += (speed - carrySpeed) * 0.12;
+    eyes = dizzy ? 'dizzy' : carrySpeed > 2200 ? 'shut' : carrySpeed > 700 ? 'wide' : 'happy';
+    if (eyes === 'wide' && speed > 1) look.look = { x: vel.vx / speed, y: vel.vy / speed };
   } else {
     const breath = calm ? { periodMs: 1, amount: 0 }
       : sleeping ? { periodMs: SLEEP.breathPeriodMs, amount: SLEEP.breathAmount }
