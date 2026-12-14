@@ -66,7 +66,7 @@ function activatePalette(ctx: FeatureContext): void {
     await panel.close();
     ctx.commands.run(r.id);
   }));
-  ctx.subscriptions.add(onIpc<string>(PALETTE_CH.dismiss, (_e, id) => {
+  ctx.subscriptions.add(onIpc<string>(PALETTE_CH.remove, (_e, id) => {
     ctx.commands.dismiss(id);
     refresh();
   }));

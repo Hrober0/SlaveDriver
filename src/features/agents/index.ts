@@ -188,7 +188,8 @@ class AgentsController {
       detail: [a.message, a.project && path.basename(a.project) !== a.title ? a.project : '', ago(a.updatedAt)]
         .filter(Boolean).join(' · '),
       keywords: ['agent', 'jump', a.source, a.status],
-      badge: () => STATUS_BADGE[a.status],
+      // After the user saw a finished agent, show it as idle. So seen and unseen results look different.
+      badge: () => STATUS_BADGE[a.status === 'done' && !a.unread ? 'idle' : a.status],
       priority: urgent ? (a.status === 'waiting' ? 120 : 110) : a.status === 'ended' ? 5 : 20,
       run: () => this.jump(a.id),
       dismiss: () => this.registry.discard(a.id),

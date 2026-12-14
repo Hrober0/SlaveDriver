@@ -192,7 +192,7 @@ function Palette() {
     window.sd.send(PALETTE_CH.run, r);
   };
   const dismiss = (c: CommandView | undefined) => {
-    if (c?.dismissible) window.sd.send(PALETTE_CH.dismiss, c.id);
+    if (c?.dismissible) window.sd.send(PALETTE_CH.remove, c.id);
   };
 
   const onKey = (e: KeyboardEvent) => {
