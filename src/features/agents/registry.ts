@@ -43,6 +43,12 @@ export class AgentRegistry {
     }
     // Claude Code sends a notification again after one minute idle. The "done" already informed the user.
     if (e.type === 'attention' && e.reason === 'idle_prompt' && prev && prev.status !== 'working') return;
+    // The adapter sends 'working' without a text after each tool (Claude Code: PostToolUse). While the
+    // agent works already, that changes nothing. So the app does not save the list at each tool.
+    if (e.type === 'working' && !e.message && prev?.status === 'working') {
+      prev.updatedAt = now;
+      return;
+    }
 
     const project = e.project ?? prev?.project;
     const a: AgentInfo = {
@@ -63,6 +69,7 @@ export class AgentRegistry {
         a.status = 'idle';
         break;
       case 'working':
+        // 'working' clears "needs you", also when the user answered in the editor (RULES.md A3).
         a.status = 'working';
         a.unread = false;
         a.message = e.message;

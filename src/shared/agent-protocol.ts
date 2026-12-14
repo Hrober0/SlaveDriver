@@ -17,7 +17,10 @@ export const AGENT_PROTOCOL_VERSION = 1;
 export type AgentEventType =
   /** A session started. */
   | 'session-start'
-  /** The agent got a prompt and works on it. */
+  /**
+   * The agent got a prompt and works on it, or works again after the user answered a question or a
+   * permission prompt. The second form has no `message`.
+   */
   | 'working'
   /** The agent cannot continue without the user: a permission prompt, or the agent is idle and waits for input. */
   | 'attention'

@@ -10,6 +10,9 @@ const EVENTS: Array<{ event: string; matcher?: string }> = [
   { event: 'SessionStart' },
   { event: 'UserPromptSubmit' },
   { event: 'PreToolUse', matcher: 'AskUserQuestion|ExitPlanMode' },
+  // Every tool: a permission prompt can come before any tool. The next tool result means that the
+  // user answered, so the agent works again (RULES.md A3).
+  { event: 'PostToolUse', matcher: '*' },
   { event: 'Notification' },
   { event: 'Stop' },
   { event: 'SessionEnd' },
@@ -82,10 +85,26 @@ export function hookCommand(hookScript: string, runtime: string): string {
   return `ELECTRON_RUN_AS_NODE=1 "${unix(runtime)}" "${unix(hookScript)}" ${MARKER}`;
 }
 
-/** True if the hooks of the app are installed with a different command (old format, or the app moved). */
+/** True if the app has a handler for `event` (with `matcher`) in the settings file now. */
+function hasEvent(hooks: HooksSection, event: string, matcher?: string): boolean {
+  const groups = hooks[event];
+  return Array.isArray(groups) && groups.some((g) => (g.matcher || undefined) === matcher && g.hooks?.some(ours));
+}
+
+/**
+ * True if the hooks of the app are installed, but with a different command (old format, or the app
+ * moved) or for a different set of Claude Code events (an older version of the app).
+ */
 export function hooksOutdated(command: string): boolean {
   const cmds = installedCommands();
-  return cmds.length > 0 && cmds.some((c) => c !== command);
+  if (cmds.length === 0) return false;
+  if (cmds.some((c) => c !== command)) return true;
+  try {
+    const hooks = (read(claudeSettingsFile()).hooks || {}) as HooksSection;
+    return EVENTS.some(({ event, matcher }) => !hasEvent(hooks, event, matcher));
+  } catch {
+    return false;
+  }
 }
 
 /** Adds (or updates) the hooks of the app in ~/.claude/settings.json. All other content stays the same. */

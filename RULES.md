@@ -113,8 +113,9 @@ The numbers for these rules are in [`src/features/mascot/behavior.ts`](src/featu
   adapter in `hooks/`. Support for a new agent tool does not change the app.
 - **A3. What needs you.** `question` (the agent asks something or wants a plan approved) and
   `attention` (a permission prompt) mean "needs you". `done` means that the agent finished its turn.
-  `working` clears the "needs you" state. The app ignores the 60 s `idle_prompt` reminder of Claude
-  Code after a `done`, because you already got the news.
+  `working` clears the "needs you" state. The adapter sends `working` after each tool too, so the
+  state clears when you answer in the editor and do not click the mascot. The app ignores the 60 s
+  `idle_prompt` reminder of Claude Code after a `done`, because you already got the news.
 - **A4. Local only.** The agent bus listens on 127.0.0.1. It gets a new token at each start. Agents
   send short excerpts (a few hundred characters), never full transcripts.
 - **A5. Agent events never carry commands.** An agent event names its host app (`vscode`, `cursor`,

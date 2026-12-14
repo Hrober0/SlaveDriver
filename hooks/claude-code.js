@@ -56,6 +56,11 @@ function toEvent(h) {
       if (h.tool_name === 'ExitPlanMode') return { ...base, type: 'question', message: 'Plan ready for your review' };
       return null;
     }
+    case 'PostToolUse':
+      // A tool ran. So the user answered the question or gave the permission in the editor, and the
+      // agent works again. This clears "needs you" also when the user did not click the mascot or
+      // the palette (RULES.md A3).
+      return { ...base, type: 'working' };
     case 'Notification':
       if (h.notification_type === 'auth_success') return null;
       return { ...base, type: 'attention', reason: h.notification_type, message: excerpt(h.message, 300) };
