@@ -11,7 +11,8 @@
     "start": "npm run build && node scripts/start.js",
     "start:area": "npm run build && node scripts/start.js --show-agent-area",
     "check:platform": "node scripts/check-platform.mjs",
-    "dev": "node scripts/dev.mjs"
+    "dev": "node scripts/dev.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "license": "MIT",
   "devDependencies": {

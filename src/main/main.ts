@@ -121,7 +121,7 @@ function run(): void {
     console.log(platform.describe().join('\n'));
     // On Linux, transparency is more reliable when the app makes the windows a short time after ready.
     setTimeout(() => {
-      tray = new AppTray(commands);
+      tray = new AppTray(commands, ROOT);
       bus.on('commands:changed', () => tray?.render());
       bus.on('agents:changed', (list) => tray?.setToolTip(agentSummary(list)));
       features.sync();
