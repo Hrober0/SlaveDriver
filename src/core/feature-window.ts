@@ -28,6 +28,7 @@ export function createFeatureWindow(opts: FeatureWindowOptions): BrowserWindow {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
+    roundedCorners: false,   // Electron 43 and later cut the window corners on Linux by default
     alwaysOnTop: true,
     focusable: opts.focusable,
     webPreferences: {
@@ -42,8 +43,8 @@ export function createFeatureWindow(opts: FeatureWindowOptions): BrowserWindow {
   win.setAlwaysOnTop(true, 'screen-saver');
   opts.placer.pinOnShow(win, opts.bounds);
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.webContents.on('console-message', (_e, level, message, line, source) => {
-    if (level >= 2) console.error(`[${opts.page}] ${message} (${source}:${line})`);
+  win.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    if (level === 'warning' || level === 'error') console.error(`[${opts.page}] ${message} (${sourceId}:${lineNumber})`);
   });
   // A feature window never goes to a different page. It never opens popups.
   win.webContents.on('will-navigate', (e) => e.preventDefault());

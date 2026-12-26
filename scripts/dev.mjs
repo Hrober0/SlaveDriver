@@ -15,7 +15,9 @@ delete env.ELECTRON_RUN_AS_NODE;   // VS Code terminals set it. It makes Electro
 const extra = process.argv.slice(2);
 
 let app = null;
-const launch = (...args) => spawn(electron, ['.', ...args], { env, stdio: args.length ? 'ignore' : 'inherit' });
+// The window placer needs X11 (XWayland in a Wayland session). Electron 38 and later use Wayland by default.
+const flags = process.platform === 'linux' ? ['--ozone-platform=x11'] : [];
+const launch = (...args) => spawn(electron, [...flags, '.', ...args], { env, stdio: args.length ? 'ignore' : 'inherit' });
 
 /**
  * Asks an app that this script does not track to quit (started with npm start, or started again by

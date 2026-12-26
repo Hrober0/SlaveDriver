@@ -27,7 +27,7 @@ class ElectronShortcuts implements GlobalShortcuts {
 
 export function createShortcuts(info: PlatformInfo): GlobalShortcuts {
   if (info.display !== 'wayland') return new ElectronShortcuts(true, 'electron');
-  // Electron runs through XWayland by default. X11 key grabs then see keys only while a window of
+  // The start scripts run Electron through XWayland. X11 key grabs then see keys only while a window of
   // the app has focus. The portal (KDE) delivers the keys globally.
   return info.desktop === 'kde'
     ? new ElectronShortcuts(true, 'electron (Wayland portal)')

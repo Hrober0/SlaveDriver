@@ -6,5 +6,7 @@ const electron = require('electron');
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 
-const child = spawn(electron, ['.', ...process.argv.slice(2)], { stdio: 'inherit', env });
+// The window placer needs X11 (XWayland in a Wayland session). Electron 38 and later use Wayland by default.
+const flags = process.platform === 'linux' ? ['--ozone-platform=x11'] : [];
+const child = spawn(electron, [...flags, '.', ...process.argv.slice(2)], { stdio: 'inherit', env });
 child.on('exit', (code) => process.exit(code ?? 0));

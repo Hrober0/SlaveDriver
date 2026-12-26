@@ -55,13 +55,15 @@ In a completely real\* internal study, SlaveDriver delivered measurable gains:
 
 ## Run
 
+The installation needs Node.js 22.12 or later.
+
 ```sh
 npm install
 npm start                 # agent area outline hidden (default)
 npm run start:area        # agent area outline visible
 ```
 
-**Start with one click.** On Windows, double-click `SlaveDriver.bat`. For a desktop icon, right-click the file and select **Send to → Desktop (create shortcut)**. To give the shortcut the app icon, right-click it, select **Properties → Change Icon…** and select `assets/icon.ico`. On Linux, run `chmod +x slavedriver.sh` one time. Then run `./slavedriver.sh` or double-click it. For a menu entry, use `assets/icon.png` as the `Icon=` of your `.desktop` file. The first start installs the dependencies.
+**Start with one click.** On Windows, double-click `SlaveDriver.bat`. For a desktop icon, right-click the file and select **Send to → Desktop (create shortcut)**. To give the shortcut the app icon, right-click it, select **Properties → Change Icon…** and select `assets/icon.ico`. On Linux, run `chmod +x slavedriver.sh` one time. Then run `./slavedriver.sh` or double-click it. For a menu entry, use `assets/icon.png` as the `Icon=` of your `.desktop` file. The first start installs the dependencies. A start after a `git pull` installs them again if they changed. Quit the app before that start.
 
 `npm start -- --show-agent-area` also shows the agent area outline. The tray menu can show or hide the outline while the app runs.
 
@@ -224,7 +226,7 @@ Each behaviour that is different for an OS or a desktop is behind a small interf
 | Service | What is different | Implementations |
 |---|---|---|
 | `cursor` | Wayland hides the pointer outside our windows | KWin D-Bus script (KDE Wayland), pointer hints from our own windows (other Wayland), Electron |
-| `windows` | KWin moves new XWayland windows; window moves are slow | direct (Windows/macOS), pin again on show + combined moves (Linux) |
+| `windows` | KWin moves new XWayland windows; window moves are slow. The start scripts select XWayland with `--ozone-platform=x11` | direct (Windows/macOS), pin again on show + combined moves (Linux) |
 | `shortcuts` | Wayland needs the GlobalShortcuts portal | Electron (portal on under Wayland) |
 | `notifier` | Windows notifications / libnotify / Notification Center | Electron |
 | `launcher` | editor CLIs are `.cmd` scripts on Windows | cmd.exe with strict quoting; plain spawn on other systems |

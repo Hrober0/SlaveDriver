@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Start SlaveDriver in the background (Linux). Make executable: chmod +x slavedriver.sh
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
-if [ ! -x node_modules/electron/dist/electron ] || [ ! -d node_modules/dbus-next ] || [ ! -d node_modules/esbuild ]; then
-  echo "First run: installing dependencies..."
-  npm install || exit 1
-fi
+# Install the packages on the first start, and again after a git pull that changed them.
+node scripts/ensure-install.mjs || exit 1
 # Rebuild from src/ every start (takes well under a second) so a git pull is always picked up.
 node scripts/build.mjs || exit 1
 unset ELECTRON_RUN_AS_NODE
-nohup node_modules/electron/dist/electron . "$@" >/dev/null 2>&1 &
+# The window placer needs X11 (XWayland in a Wayland session). Electron 38 and later use Wayland by default.
+nohup node_modules/electron/dist/electron --ozone-platform=x11 . "$@" >/dev/null 2>&1 &

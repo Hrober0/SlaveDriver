@@ -27,6 +27,7 @@ export function createDisplayWindow(display: Display, opts: DisplayWindowOptions
     maximizable: false,
     skipTaskbar: true,
     hasShadow: false,
+    roundedCorners: false,   // Electron 43 and later cut the window corners on Linux by default
     alwaysOnTop: true,
     ...(opts.clickThrough && { movable: false, fullscreenable: false, focusable: false }),
     webPreferences: {
@@ -43,8 +44,8 @@ export function createDisplayWindow(display: Display, opts: DisplayWindowOptions
     win.setIgnoreMouseEvents(true);
   }
   opts.placer.pinOnShow(win, () => display.bounds, opts.onPinned);
-  win.webContents.on('console-message', (_e, level, message, line, source) => {
-    if (level >= 2) console.error(`[overlay] ${message} (${source}:${line})`);
+  win.webContents.on('console-message', ({ level, message, lineNumber, sourceId }) => {
+    if (level === 'warning' || level === 'error') console.error(`[overlay] ${message} (${sourceId}:${lineNumber})`);
   });
   win.loadFile(PAGE);
   return win;

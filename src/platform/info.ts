@@ -3,7 +3,7 @@
 // services (src/platform/index.ts).
 
 export type OsKind = 'windows' | 'linux' | 'mac' | 'other';
-/** Windowing system. On Linux, Electron usually runs through XWayland in a Wayland session. */
+/** Windowing system. In a Wayland session, the start scripts run Electron through XWayland. */
 export type DisplayServer = 'win32' | 'quartz' | 'x11' | 'wayland' | 'unknown';
 export type Desktop = 'kde' | 'gnome' | 'other' | 'none';
 
