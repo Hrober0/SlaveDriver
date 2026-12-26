@@ -213,6 +213,7 @@ src/
   shared/      types and code for the main process and the renderer windows
   preload/     the preload script; it gives `overlayApi` and the generic `sd` bridge to the pages
 hooks/         adapters that the agent tools run (plain JS, no build)
+vendor/        local replacements for npm packages (usocket: a native module that Electron cannot load)
 assets/        app icon (icon.svg, icon.png, icon.ico) and tray icon; `npm run icons` makes them from the mascot pixel art
 ```
 

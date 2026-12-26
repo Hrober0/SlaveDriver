@@ -1,0 +1,8 @@
+{
+  "name": "usocket",
+  "version": "0.3.0",
+  "description": "Replacement for the native package usocket. See index.js.",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true
+}
